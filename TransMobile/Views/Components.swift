@@ -5,6 +5,9 @@ import SwiftUI
 // 扫描线 300 线、厚度 0.68、暗化到 38%、向上缓慢滚动（速度 0.8）
 
 struct TVScanlines: View {
+    /// 非 nil 时渲染静态的一帧（用于 PDF 导出）
+    var staticTime: Double? = nil
+
     private let count = 300.0       // 扫描线数量
     private let thickness = 0.68    // thicknessFactor = mix(0.05, 0.95, 0.7)
     private let intensity = 0.6
@@ -15,27 +18,36 @@ struct TVScanlines: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { context in
-            Canvas { ctx, size in
-                let t = context.date.timeIntervalSinceReferenceDate
-                var y: CGFloat = 0
-                while y < size.height {
-                    // 与 shader 一致：animatedUV.y -= time * lineSpeed（向上滚动）
-                    let uvY = (Double(y) + 0.5) / Double(size.height) + t * speed
-                    let pattern = sin(uvY * count * .pi * 2.0)
-                    let mask = Self.smoothstep(-thickness, thickness, pattern)
-                    let factor = minIntensity + (1 - minIntensity) * mask
-                    let alpha = 1 - factor
-                    if alpha > 0.01 {
-                        ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)),
-                                 with: .color(.black.opacity(alpha)))
-                    }
-                    y += 1
+        Group {
+            if let t = staticTime {
+                canvas(at: t)
+            } else {
+                TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { context in
+                    canvas(at: context.date.timeIntervalSinceReferenceDate)
                 }
             }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+
+    private func canvas(at t: Double) -> some View {
+        Canvas { ctx, size in
+            var y: CGFloat = 0
+            while y < size.height {
+                // 与 shader 一致：animatedUV.y -= time * lineSpeed（向上滚动）
+                let uvY = (Double(y) + 0.5) / Double(size.height) + t * speed
+                let pattern = sin(uvY * count * .pi * 2.0)
+                let mask = Self.smoothstep(-thickness, thickness, pattern)
+                let offset = minIntensity + (1 - minIntensity) * mask
+                let alpha = 1 - offset
+                if alpha > 0.01 {
+                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)),
+                             with: .color(.black.opacity(alpha)))
+                }
+                y += 1
+            }
+        }
     }
 
     private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {

@@ -39,6 +39,16 @@ final class DocStore: ObservableObject {
             text = Self.sample
         }
         translator.update(text)
+
+        #if DEBUG
+        // 调试自检：DOC_AUTOTEST_PDF=1 时启动 25 秒后自动导出到 /tmp/autotest.pdf
+        if ProcessInfo.processInfo.environment["DOC_AUTOTEST_PDF"] == "1" {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(25))
+                exportPDF(to: URL(fileURLWithPath: "/tmp/autotest.pdf"), blocks: translator.blocks)
+            }
+        }
+        #endif
     }
 
     /// 文本变化：存草稿 + 防抖翻译
@@ -121,12 +131,19 @@ final class DocStore: ObservableObject {
     }
 
     private func exportPDF(to url: URL, blocks: [MDBlock]) {
-        // 浅色版式，适合分享与打印
-        let content = MarkdownPreview(blocks: blocks, translator: translator, style: .paper)
-            .padding(.horizontal, 48)
-            .padding(.vertical, 44)
-            .frame(width: 720, alignment: .leading)
-            .background(Color.white)
+        // CRT 电视效果版式：黑底 + 扫描线 + 暗角 + 文字辉光/色差
+        let content = ZStack {
+            Color.black
+
+            MarkdownPreview(blocks: blocks, translator: translator, style: .screen)
+                .padding(.horizontal, 44)
+                .padding(.vertical, 40)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            TVScanlines(staticTime: 0)
+            CRTVignette()
+        }
+        .frame(width: 760, alignment: .leading)
 
         let renderer = ImageRenderer(content: content)
         renderer.scale = 2
