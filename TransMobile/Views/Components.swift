@@ -110,7 +110,7 @@ struct CRTTextEffect: ViewModifier {
                     .opacity(glowOpacity)
                 // 色差：红副本左移、绿副本右移（鱿鱼红绿），screen 混合
                 content
-                    .foregroundColor(Color(hex: 0xD16969))
+                    .foregroundColor(.red)
                     .offset(x: -shift)
                     .blendMode(.screen)
                 content
