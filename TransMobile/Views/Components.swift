@@ -7,10 +7,10 @@ import SwiftUI
 struct TVScanlines: View {
     /// 非 nil 时渲染静态的一帧（用于 PDF 导出）
     var staticTime: Double? = nil
-
-    private let count = 300.0       // 扫描线数量
-    private let thickness = 0.68    // thicknessFactor = mix(0.05, 0.95, 0.7)
-    private let intensity = 0.6
+    var count: Double = 300.0       // 扫描线数量
+    var thickness: Double = 0.68    // thicknessFactor = mix(0.05, 0.95, 0.7)
+    var intensity: Double = 0.6
+    var lineHeight: CGFloat = 1     // 单条线高度（PDF 导出加粗更明显）
     private let speed = 0.8         // lineSpeed
 
     private var minIntensity: Double {
@@ -42,10 +42,10 @@ struct TVScanlines: View {
                 let offset = minIntensity + (1 - minIntensity) * mask
                 let alpha = 1 - offset
                 if alpha > 0.01 {
-                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)),
+                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: lineHeight)),
                              with: .color(.black.opacity(alpha)))
                 }
-                y += 1
+                y += lineHeight
             }
         }
     }
@@ -59,9 +59,9 @@ struct TVScanlines: View {
 // MARK: - CRT 暗角（自实现：像素块径向渐变，模拟显像管立体感）
 
 struct CRTVignette: View {
-    private let cell: CGFloat = 8        // 像素块大小
-    private let inner: Double = 0.62     // 内圈（不暗）
-    private let strength: Double = 0.38  // 边缘暗化强度
+    var cell: CGFloat = 8                // 像素块大小
+    var inner: Double = 0.62             // 内圈（不暗）
+    var strength: Double = 0.38          // 边缘暗化强度
 
     var body: some View {
         Canvas { ctx, size in
@@ -125,8 +125,14 @@ struct CRTTextEffect: ViewModifier {
 }
 
 extension View {
-    func crtText(enabled: Bool = true) -> some View {
-        modifier(CRTTextEffect(enabled: enabled))
+    func crtText(enabled: Bool = true,
+                 glowRadius: CGFloat = 1.2,
+                 glowOpacity: Double = 0.25,
+                 shift: CGFloat = 0.5) -> some View {
+        modifier(CRTTextEffect(glowRadius: glowRadius,
+                               glowOpacity: glowOpacity,
+                               shift: shift,
+                               enabled: enabled))
     }
 }
 

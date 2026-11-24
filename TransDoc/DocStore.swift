@@ -133,17 +133,17 @@ final class DocStore: ObservableObject {
     }
 
     private func exportPDF(to url: URL, blocks: [MDBlock]) {
-        // CRT 电视效果版式：黑底 + 扫描线 + 暗角 + 文字辉光/色差
+        // CRT 电视效果版式（PDF 专用强化参数：缩小查看也看得出）
         let content = ZStack {
             Color.black
 
-            MarkdownPreview(blocks: blocks, translator: translator, style: .screen)
+            MarkdownPreview(blocks: blocks, translator: translator, style: .screenPDF)
                 .padding(.horizontal, 44)
                 .padding(.vertical, 40)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            TVScanlines(staticTime: 0)
-            CRTVignette()
+            TVScanlines(staticTime: 0, count: 300, thickness: 0.72, intensity: 0.92, lineHeight: 2)
+            CRTVignette(cell: 10, inner: 0.45, strength: 0.62)
         }
         .frame(width: 760, alignment: .leading)
 
