@@ -126,6 +126,7 @@ struct MarkdownPreview: View {
         case .heading(let level):
             Text(InlineMarkdown.attributed(text, size: headingSize(level), color: .white))
                 .lineSpacing(8)
+                .crtText()
                 .padding(.top, level == 1 ? 22 : 18)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,6 +134,7 @@ struct MarkdownPreview: View {
         case .paragraph:
             Text(InlineMarkdown.attributed(text, size: 20))
                 .lineSpacing(10)
+                .crtText()
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
@@ -144,6 +146,7 @@ struct MarkdownPreview: View {
                     .foregroundColor(.sgGreen)
                 Text(InlineMarkdown.attributed(text, size: 20))
                     .lineSpacing(8)
+                    .crtText()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
@@ -157,6 +160,7 @@ struct MarkdownPreview: View {
                     .frame(width: 2)
                 Text(InlineMarkdown.attributed(text, size: 20, color: Color(hex: 0x9BB0D8)))
                     .lineSpacing(8)
+                    .crtText()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }

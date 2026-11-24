@@ -52,6 +52,7 @@ targets:
     sources:
       - TransDoc
       - TransMobile/Theme.swift
+      - TransMobile/Views/Components.swift
       - TransMobile/Services/AppConfig.swift
       - TransMobile/Fonts
       - TransMobile/Assets.xcassets

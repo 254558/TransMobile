@@ -59,18 +59,26 @@ struct DocView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // 上：Markdown 原文编辑
-            editorPane
+        ZStack {
+            Color.black.ignoresSafeArea()
 
-            // 分隔条
-            Rectangle()
-                .fill(Color.white.opacity(0.12))
-                .frame(height: 1)
-                .padding(.horizontal, 16)
+            VStack(spacing: 0) {
+                // 上：Markdown 原文编辑
+                editorPane
 
-            // 下：自动生成的英文版
-            previewPane
+                // 分隔条
+                Rectangle()
+                    .fill(Color.white.opacity(0.12))
+                    .frame(height: 1)
+                    .padding(.horizontal, 16)
+
+                // 下：自动生成的英文版
+                previewPane
+            }
+
+            // 老电视 CRT 玻璃（扫描线 + 暗角，覆盖全界面）
+            TVScanlines()
+            CRTVignette()
         }
         .frame(minWidth: 520, minHeight: 600)
         .background(Color.black)
