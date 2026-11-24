@@ -46,29 +46,6 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: B9CMU8QK4A
         ENABLE_APP_SANDBOX: NO
-  TransDoc:
-    type: application
-    platform: macOS
-    sources:
-      - TransDoc
-      - TransMobile/Theme.swift
-      - TransMobile/Views/Components.swift
-      - TransMobile/Services/AppConfig.swift
-      - TransMobile/Fonts
-      - TransMobile/Assets.xcassets
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zh.hi.trans.doc
-        PRODUCT_NAME: "随译 Doc"
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "1"
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "随译 Doc"
-        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: B9CMU8QK4A
-        ENABLE_APP_SANDBOX: NO
 schemes:
   TransMobile:
     build:
@@ -80,11 +57,5 @@ schemes:
     build:
       targets:
         TransMac: all
-    run:
-      config: Debug
-  TransDoc:
-    build:
-      targets:
-        TransDoc: all
     run:
       config: Debug
