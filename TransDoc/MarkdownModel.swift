@@ -7,30 +7,73 @@ struct MDBlock: Identifiable, Equatable {
         case heading(level: Int)
         case paragraph
         case listItem
+        case taskItem(checked: Bool)
         case quote(level: Int)
         case code(lang: String)
+        case mathBlock            // 块级公式，原样显示
         case divider
+        case table                // 表格，content 为原始多行文本
     }
 
-    let id: Int              // 块序号（解析后稳定，用于视图 diff）
+    let id: Int
     let kind: Kind
-    let indent: Int          // 列表/引用缩进层级
-    let marker: String       // 原始标记，如 "## "、"- "、"1. "（翻译时原样保留）
-    let content: String      // 待翻译的正文（代码块原样）
+    let indent: Int
+    let marker: String
+    let content: String
 
-    /// 代码块和分割线不翻译
+    /// 代码块、分割线、公式不翻译
     var isTranslatable: Bool {
         switch kind {
-        case .code, .divider: return false
+        case .code, .divider, .mathBlock: return false
         default: return !content.trimmingCharacters(in: .whitespaces).isEmpty
         }
+    }
+}
+
+// MARK: - 表格数据
+
+struct MDTable {
+    var header: [String]
+    var aligns: [Alignment]
+    var rows: [[String]]
+
+    enum Alignment { case leading, center, trailing }
+
+    /// 从原始多行表格文本解析
+    static func parse(_ raw: String) -> MDTable? {
+        let lines = raw.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard lines.count >= 2 else { return nil }
+
+        func cells(_ line: String) -> [String] {
+            var s = line.trimmingCharacters(in: .whitespaces)
+            if s.hasPrefix("|") { s.removeFirst() }
+            if s.hasSuffix("|") { s.removeLast() }
+            return s.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        }
+
+        let header = cells(lines[0])
+        let separator = cells(lines[1])
+        guard separator.allSatisfy({ cell in
+            let c = cell.replacingOccurrences(of: " ", with: "")
+            return !c.isEmpty && c.allSatisfy { $0 == "-" || $0 == ":" }
+        }) else { return nil }
+
+        let aligns: [MDTable.Alignment] = separator.map { cell in
+            let hasLeft = cell.hasPrefix(":")
+            let hasRight = cell.hasSuffix(":")
+            if hasLeft && hasRight { return .center }
+            if hasRight { return .trailing }
+            return .leading
+        }
+
+        let rows = lines.dropFirst(2).map { cells($0) }
+        return MDTable(header: header, aligns: aligns, rows: rows)
     }
 }
 
 // MARK: - 解析器
 
 enum MarkdownParser {
-    /// 按行扫描，切成块（空行只做分隔，不产生块）
     static func parse(_ text: String) -> [MDBlock] {
         var blocks: [MDBlock] = []
         var id = 0
@@ -38,35 +81,51 @@ enum MarkdownParser {
         var codeLang = ""
         var codeBuffer: [String] = []
         var paragraphBuffer: [String] = []
+        var tableBuffer: [String] = []
+        var inMath = false
 
         func flushParagraph() {
             guard !paragraphBuffer.isEmpty else { return }
-            let joined = paragraphBuffer.joined(separator: " ")
-            blocks.append(MDBlock(id: id, kind: .paragraph, indent: 0, marker: "", content: joined))
+            blocks.append(MDBlock(id: id, kind: .paragraph, indent: 0, marker: "",
+                                  content: paragraphBuffer.joined(separator: " ")))
             id += 1
             paragraphBuffer.removeAll()
         }
 
         func flushCode() {
-            let code = codeBuffer.joined(separator: "\n")
-            blocks.append(MDBlock(id: id, kind: .code(lang: codeLang), indent: 0, marker: "", content: code))
+            blocks.append(MDBlock(id: id, kind: .code(lang: codeLang), indent: 0, marker: "",
+                                  content: codeBuffer.joined(separator: "\n")))
             id += 1
             codeBuffer.removeAll()
             codeLang = ""
         }
 
+        func flushTable() {
+            guard !tableBuffer.isEmpty else { return }
+            let raw = tableBuffer.joined(separator: "\n")
+            // 是合法表格才当表格，否则退回段落
+            if MDTable.parse(raw) != nil {
+                blocks.append(MDBlock(id: id, kind: .table, indent: 0, marker: "", content: raw))
+            } else {
+                blocks.append(MDBlock(id: id, kind: .paragraph, indent: 0, marker: "",
+                                      content: tableBuffer.joined(separator: " ")))
+            }
+            id += 1
+            tableBuffer.removeAll()
+        }
+
         for rawLine in text.components(separatedBy: "\n") {
             let line = rawLine
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
 
             // 代码块围栏
-            if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+            if !inMath && trimmed.hasPrefix("```") {
+                flushParagraph(); flushTable()
                 if inCode {
-                    flushCode()
-                    inCode = false
+                    flushCode(); inCode = false
                 } else {
-                    flushParagraph()
                     inCode = true
-                    codeLang = String(line.trimmingCharacters(in: .whitespaces).dropFirst(3))
+                    codeLang = String(trimmed.dropFirst(3))
                 }
                 continue
             }
@@ -75,14 +134,53 @@ enum MarkdownParser {
                 continue
             }
 
-            // 空行 → 结束段落
-            if line.trimmingCharacters(in: .whitespaces).isEmpty {
-                flushParagraph()
+            // 块级公式 $$
+            if trimmed.hasPrefix("$$") {
+                flushParagraph(); flushTable()
+                if inMath {
+                    // 收集内容（去掉首尾 $$）
+                    let body = trimmed.replacingOccurrences(of: "$$", with: "")
+                    if !body.isEmpty { codeBuffer.append(body) }
+                    blocks.append(MDBlock(id: id, kind: .mathBlock, indent: 0, marker: "",
+                                          content: codeBuffer.joined(separator: "\n")))
+                    id += 1
+                    codeBuffer.removeAll()
+                    inMath = false
+                } else {
+                    let body = String(trimmed.dropFirst(2))
+                    if body.hasSuffix("$$") && body.count > 2 {
+                        // 单行 $$...$$
+                        blocks.append(MDBlock(id: id, kind: .mathBlock, indent: 0, marker: "",
+                                              content: String(body.dropLast(2)).trimmingCharacters(in: .whitespaces)))
+                        id += 1
+                    } else {
+                        inMath = true
+                        if !body.isEmpty { codeBuffer.append(body) }
+                    }
+                }
+                continue
+            }
+            if inMath {
+                codeBuffer.append(line)
                 continue
             }
 
+            // 空行
+            if trimmed.isEmpty {
+                flushParagraph(); flushTable()
+                continue
+            }
+
+            // 表格行：以 | 开头（或含 | 且下一行是分隔行）
+            if trimmed.hasPrefix("|") {
+                flushParagraph()
+                tableBuffer.append(trimmed)
+                continue
+            } else if !tableBuffer.isEmpty {
+                flushTable()
+            }
+
             let indent = line.prefix(while: { $0 == " " || $0 == "\t" }).count / 2
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
 
             // 分割线
             if trimmed == "---" || trimmed == "***" || trimmed == "___" {
@@ -116,6 +214,15 @@ enum MarkdownParser {
                 continue
             }
 
+            // 任务清单 - [x] / - [ ]
+            if let task = parseTaskItem(trimmed) {
+                flushParagraph()
+                blocks.append(MDBlock(id: id, kind: .taskItem(checked: task.checked), indent: indent,
+                                      marker: task.checked ? "- [x] " : "- [ ] ", content: task.text))
+                id += 1
+                continue
+            }
+
             // 列表
             if let item = parseListItem(trimmed) {
                 flushParagraph()
@@ -125,11 +232,12 @@ enum MarkdownParser {
                 continue
             }
 
-            // 普通段落行
             paragraphBuffer.append(trimmed)
         }
 
-        if inCode { flushCode() }   // 未闭合的代码块
+        if inCode { flushCode() }
+        if inMath { flushCode() }
+        flushTable()
         flushParagraph()
         return blocks
     }
@@ -146,12 +254,18 @@ enum MarkdownParser {
         return (level, String(repeating: "#", count: level) + " ", text)
     }
 
+    private static func parseTaskItem(_ line: String) -> (checked: Bool, text: String)? {
+        for (prefix, checked) in [("- [x] ", true), ("- [X] ", true), ("- [ ] ", false),
+                                  ("* [x] ", true), ("* [ ] ", false)] where line.hasPrefix(prefix) {
+            return (checked, String(line.dropFirst(prefix.count)))
+        }
+        return nil
+    }
+
     private static func parseListItem(_ line: String) -> (marker: String, text: String)? {
-        // 无序：- * +
         for bullet in ["- ", "* ", "+ "] where line.hasPrefix(bullet) {
             return (bullet, String(line.dropFirst(bullet.count)))
         }
-        // 有序：1. / 1)
         var digits = ""
         var idx = line.startIndex
         while idx < line.endIndex, line[idx].isNumber {
