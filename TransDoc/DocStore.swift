@@ -8,6 +8,8 @@ import AppKit
 final class DocStore: ObservableObject {
     @Published var text: String = ""
     @Published var fileURL: URL?
+    /// false = 正常版（渲染后的中文），true = 代码模式（Markdown 源码）
+    @Published var showSource: Bool = false
     let translator = DocTranslator()
 
     private var debounceTask: Task<Void, Never>?

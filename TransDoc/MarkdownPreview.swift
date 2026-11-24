@@ -178,6 +178,8 @@ struct MarkdownPreview: View {
     let blocks: [MDBlock]
     @ObservedObject var translator: DocTranslator
     var style: PreviewStyle = .screen
+    /// false 时显示原文（不取译文），用于上半区的「正常版」渲染
+    var useTranslation: Bool = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -190,7 +192,7 @@ struct MarkdownPreview: View {
 
     @ViewBuilder
     private func blockView(_ block: MDBlock) -> some View {
-        let text = translator.translation(for: block)
+        let text = useTranslation ? translator.translation(for: block) : block.content
 
         switch block.kind {
         case .heading(let level):

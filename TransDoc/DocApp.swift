@@ -30,6 +30,12 @@ struct TransDocApp: App {
                 Button("导出 PDF（英文版）") { store.exportPDF() }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
             }
+            CommandGroup(after: .toolbar) {
+                Button(store.showSource ? "正常版（渲染）" : "代码模式（源码）") {
+                    store.showSource.toggle()
+                }
+                .keyboardShortcut("/", modifiers: .command)
+            }
         }
     }
 }
@@ -72,17 +78,43 @@ struct DocView: View {
 
     private var editorPane: some View {
         ZStack(alignment: .topLeading) {
-            MacTextEditor(text: $store.text, fontSize: 18)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 4)
+            if store.showSource {
+                // 代码模式：Markdown 源码编辑
+                MacTextEditor(text: $store.text, fontSize: 18)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 4)
 
-            if store.text.isEmpty {
-                Text("开始写 Markdown…")
-                    .font(PixelFont.font(18))
-                    .foregroundColor(.white.opacity(0.2))
-                    .padding(.horizontal, 17)
-                    .padding(.vertical, 14)
-                    .allowsHitTesting(false)
+                if store.text.isEmpty {
+                    Text("开始写 Markdown…")
+                        .font(PixelFont.font(18))
+                        .foregroundColor(.white.opacity(0.2))
+                        .padding(.horizontal, 17)
+                        .padding(.vertical, 14)
+                        .allowsHitTesting(false)
+                }
+            } else {
+                // 正常版：渲染后的中文（点一下进代码模式编辑）
+                ScrollView {
+                    MarkdownPreview(blocks: store.translator.blocks,
+                                    translator: store.translator,
+                                    useTranslation: false)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                }
+                .scrollIndicators(.never)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    store.showSource = true
+                }
+
+                if store.translator.blocks.isEmpty {
+                    Text("开始写 Markdown…")
+                        .font(PixelFont.font(18))
+                        .foregroundColor(.white.opacity(0.2))
+                        .padding(.horizontal, 17)
+                        .padding(.vertical, 14)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .frame(minHeight: 200, maxHeight: .infinity)
