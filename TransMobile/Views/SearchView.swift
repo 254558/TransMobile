@@ -1,0 +1,551 @@
+import SwiftUI
+import UIKit
+
+/// Typora 风格：上面是打字画布（光标闪烁、直接输入），
+/// 下面是自动搜索出的结果（词→词典，句→翻译）。
+/// 停止输入约 0.9 秒后自动搜索；翻译结果以乱码解码动画更新。
+struct EditorView: View {
+    @Binding var text: String
+
+    @State private var phase: Phase = .idle
+    @State private var searchTask: Task<Void, Never>?
+    @State private var trailingTask: Task<Void, Never>?
+    @State private var lastFiredAt: Date = .distantPast
+    @State private var deleteEventTimes: [Date] = []
+    @State private var lastTranslation: TranslationResult?
+    @FocusState private var editorFocused: Bool
+
+    /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
+    private let minInterval: TimeInterval = 0.6
+
+    /// 长按退格清空：1 秒内连续删除 ≥ 8 次视为长按（系统自动连删约 30 字/秒）
+    private let deleteWindow: TimeInterval = 1.0
+    private let deleteThreshold = 8
+
+    enum Phase {
+        case idle
+        case loading(QueryKind)
+        case word(DictionaryResult)
+        case translation(TranslationResult)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // 打字画布（随内容长高）
+            TextField("", text: $text, axis: .vertical)
+                .font(PixelFont.font(26))
+                .foregroundColor(.white)
+                .tint(.sgGreen)
+                .focused($editorFocused)
+                .lineLimit(1...12)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+
+            // 结果区（与输入之间留一段自然空行；点空白处收起键盘）
+            ScrollView {
+                phaseView
+            }
+            .scrollIndicators(.hidden)
+            .frame(maxHeight: .infinity)
+            .padding(.top, 18)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                editorFocused = false
+            }
+
+            Spacer(minLength: 0)
+        }
+        .onChange(of: text) { oldValue, newValue in
+            handleLongPressDelete(oldValue, newValue)
+            scheduleSearch()
+        }
+        .onAppear {
+            editorFocused = true  // 点进来就有光标闪烁
+        }
+    }
+
+    /// 长按退格 → 全部清空（靠检测系统自动连删的速度来判定）
+    private func handleLongPressDelete(_ oldValue: String, _ newValue: String) {
+        guard newValue.count < oldValue.count else {
+            deleteEventTimes.removeAll()  // 非删除操作打断
+            return
+        }
+        let now = Date()
+        deleteEventTimes.append(now)
+        deleteEventTimes = deleteEventTimes.filter { now.timeIntervalSince($0) < deleteWindow }
+        if deleteEventTimes.count >= deleteThreshold {
+            text = ""
+            deleteEventTimes.removeAll()
+        }
+    }
+
+    // MARK: - 结果区
+
+    @ViewBuilder
+    private var phaseView: some View {
+        switch phase {
+        case .idle:
+            EmptyView()
+        case .loading(let kind):
+            LoadingDots(text: kind == .word ? "查询中" : "翻译中")
+        case .word(let result):
+            WordCard(result: result)
+        case .translation(let result):
+            ResultCard(result: result)
+        }
+    }
+
+    // MARK: - 自动搜索（节流：打字过程中每 0.6 秒搜一次）
+
+    private func scheduleSearch() {
+        trailingTask?.cancel()
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty else {
+            searchTask?.cancel()
+            withAnimation { phase = .idle }
+            return
+        }
+        let elapsed = Date().timeIntervalSince(lastFiredAt)
+        if elapsed >= minInterval {
+            // 冷却期已过：立刻开搜
+            runSearch()
+        } else {
+            // 冷却期内：到点补一发（文本再变会重新安排）
+            let wait = minInterval - elapsed
+            trailingTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                runSearch()
+            }
+        }
+    }
+
+    // MARK: - 执行搜索
+
+    private func runSearch() {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty else { return }
+        searchTask?.cancel()
+        lastFiredAt = Date()
+        let kind = LanguageDetect.classify(input)
+        // 已有翻译结果时静默刷新：不切 loading，保持结果视图身份，
+        // 内容相同则完全不闪，内容变化才触发乱码解码
+        if !(kind == .sentence && lastTranslation != nil) {
+            withAnimation { phase = .loading(kind) }
+        }
+        searchTask = Task { @MainActor in
+            do {
+                switch kind {
+                case .word:
+                    let result = try await DeepSeekService.shared.lookup(input)
+                    guard !Task.isCancelled else { return }
+                    withAnimation { phase = .word(result) }
+                case .sentence:
+                    let result = try await DeepSeekService.shared.translate(input)
+                    guard !Task.isCancelled else { return }
+                    lastTranslation = result
+                    withAnimation { phase = .translation(result) }
+                }
+            } catch is CancellationError {
+                // 被新搜索取消：静默
+                return
+            } catch let e as URLError where e.code == .cancelled {
+                // 被新搜索取消：静默
+                return
+            } catch {
+                // 不弹错误卡：有旧结果保持旧结果，没有就显示加载状态
+                if let last = lastTranslation {
+                    withAnimation { phase = .translation(last) }
+                } else {
+                    withAnimation { phase = .loading(kind) }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 翻译结果（与打字区同风格：白字黑底；点击单词可在下方追加查词）
+
+struct ResultCard: View {
+    let result: TranslationResult
+
+    @State private var lookups: [LookupEntry] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
+            ScrambleText(text: result.translation, onWordTap: { word in
+                appendLookup(word)
+            })
+            // 点过的单词逐个追加（缩进像 markdown 定义列表）
+            ForEach(lookups) { entry in
+                lookupSection(entry)
+                    .padding(.leading, 20)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: result.translation) { _, _ in
+            // 翻译变了，旧的单词解释作废
+            lookups.removeAll()
+        }
+    }
+
+    @ViewBuilder
+    private func lookupSection(_ entry: LookupEntry) -> some View {
+        if let dictResult = entry.result {
+            WordCard(result: dictResult)
+        } else {
+            LoadingDots(text: "查询中")
+        }
+    }
+
+    private func appendLookup(_ word: String) {
+        guard !lookups.contains(where: { $0.word == word }) else { return }
+        let entry = LookupEntry(word: word, result: nil)
+        lookups.append(entry)
+        let id = entry.id
+        Task { @MainActor in
+            do {
+                let dictResult = try await DeepSeekService.shared.lookup(word)
+                guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
+                lookups[idx].result = dictResult
+            } catch {
+                lookups.removeAll { $0.id == id }
+            }
+        }
+    }
+}
+
+// MARK: - 乱码解码文本（参考 vercel-ship-vue 两种字符更新效果）
+// 按变化类型自适应：
+// - 新增文字（句子变长）：逐字解码效果（ShipCity_ShuffleText，
+//   从第一个变化的字符开始，每个相差 1 帧乱码 2 帧，从左到右落定，30fps）
+// - 修改文字（只改已有字符）：洗牌效果（HelloWorld_ShuffleCode，
+//   LDN/BER 徽章式：变化的字符同时乱码 12 步 × 35ms，然后一起落定）
+// 未变化的字符始终原地不动；结果完全相同时零动画。
+
+struct ScrambleText: View {
+    let text: String
+    var fontSize: CGFloat = 26
+    var color: Color = .white
+    var onWordTap: ((String) -> Void)? = nil
+
+    @State private var display: [Character] = []
+    @State private var scrambleTask: Task<Void, Never>?
+
+    private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+    // 洗牌模式（ShuffleCode，修改文字用）
+    private static let shuffleMaxSteps = 12
+    private static let shuffleStepMs: UInt64 = 35
+
+    // 解码模式（ShuffleText，新增文字用）
+    private static let cascadeFrameMs: UInt64 = 33
+    private static let cascadeDelay = 1
+    private static let cascadeDuration = 2
+
+    var body: some View {
+        Text(String(display))
+            .font(PixelFont.font(fontSize))
+            .foregroundColor(color)
+            .lineSpacing(8)
+            .crtText()
+            .tappableText(String(display), fontSize: fontSize, lineSpacing: 8) { word in
+                onWordTap?(word)
+            }
+            .onChange(of: text) { _, newValue in scramble(to: newValue) }
+            .onAppear {
+                if display.isEmpty {
+                    display = Array(text)
+                }
+            }
+    }
+
+    private func scramble(to newText: String) {
+        let newChars = Array(newText)
+
+        // 长度变短：直接截断
+        if display.count > newChars.count {
+            display.removeLast(display.count - newChars.count)
+        }
+
+        // 找出变化的索引；区分「新增」与「修改」
+        var changedIdx: [Int] = []
+        var hasAppended = false
+        for i in 0..<newChars.count {
+            if i >= display.count {
+                display.append(" ")
+                changedIdx.append(i)
+                hasAppended = true
+            } else if display[i] != newChars[i] {
+                changedIdx.append(i)
+            }
+        }
+        guard !changedIdx.isEmpty else { return }
+
+        scrambleTask?.cancel()
+        scrambleTask = Task { @MainActor in
+            if hasAppended {
+                await runCascade(newChars, changedIdx)   // 新增：逐字解码
+            } else {
+                await runShuffle(newChars, changedIdx)   // 修改：徽章洗牌
+            }
+        }
+    }
+
+    /// 洗牌：变化的字符同时乱码若干步，然后一起落定
+    private func runShuffle(_ newChars: [Character], _ idxs: [Int]) async {
+        var step = 0
+        while step < Self.shuffleMaxSteps && !Task.isCancelled {
+            var next = display
+            for i in idxs {
+                next[i] = Self.pool.randomElement()!
+            }
+            display = next
+            try? await Task.sleep(for: .milliseconds(Self.shuffleStepMs))
+            step += 1
+        }
+        if !Task.isCancelled {
+            display = newChars
+        }
+    }
+
+    /// 逐字解码：从第一个变化的字符开始，从左到右逐个乱码后落定
+    private func runCascade(_ newChars: [Character], _ idxs: [Int]) async {
+        let base = idxs.first!
+        let totalTicks = (idxs.last! - base) * Self.cascadeDelay + Self.cascadeDuration + 1
+        var tick = 0
+        while tick <= totalTicks && !Task.isCancelled {
+            var next = display
+            for i in idxs {
+                let start = (i - base) * Self.cascadeDelay
+                let end = start + Self.cascadeDuration
+                if tick >= start && tick < end {
+                    next[i] = Self.pool.randomElement()!
+                } else if tick >= end {
+                    next[i] = newChars[i]
+                }
+            }
+            display = next
+            try? await Task.sleep(for: .milliseconds(Self.cascadeFrameMs))
+            tick += 1
+        }
+        if !Task.isCancelled {
+            display = newChars
+        }
+    }
+}
+
+// MARK: - 文本宽度传递
+
+private struct TextWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+// MARK: - 追加的查词条目
+
+private struct LookupEntry: Identifiable {
+    let id = UUID()
+    let word: String
+    var result: DictionaryResult?  // nil = 查询中
+}
+
+// MARK: - 点词检测（TextKit 命中测试）
+
+private struct TappableText: ViewModifier {
+    let text: String
+    let fontSize: CGFloat
+    let lineSpacing: CGFloat
+    let onWordTap: (String) -> Void
+
+    @State private var measuredWidth: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                GeometryReader { geo in
+                    Color.clear.preference(key: TextWidthKey.self, value: geo.size.width)
+                }
+            )
+            .onPreferenceChange(TextWidthKey.self) { measuredWidth = $0 }
+            .contentShape(Rectangle())
+            .onTapGesture { location in
+                guard let word = Self.hitWord(in: text, at: location, width: measuredWidth,
+                                              fontSize: fontSize, lineSpacing: lineSpacing) else { return }
+                onWordTap(word)
+            }
+    }
+
+    /// 把点击位置换算成字符，截取所在单词（自动去掉首尾标点）
+    static func hitWord(in text: String, at point: CGPoint, width: CGFloat,
+                        fontSize: CGFloat, lineSpacing: CGFloat) -> String? {
+        guard !text.isEmpty, width > 0 else { return nil }
+        let font = UIFont(name: PixelFont.postScriptName, size: fontSize) ?? .systemFont(ofSize: fontSize)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = lineSpacing
+        let storage = NSTextStorage(string: text, attributes: [.font: font, .paragraphStyle: paragraph])
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+
+        let index = layout.characterIndex(for: point, in: container,
+                                          fractionOfDistanceBetweenInsertionPoints: nil)
+        let chars = Array(text)
+        guard index >= 0, index < chars.count else { return nil }
+        guard !chars[index].isWhitespace,
+              let scalar = chars[index].unicodeScalars.first,
+              !CharacterSet.punctuationCharacters.contains(scalar) else { return nil }
+
+        var start = index, end = index
+        while start > 0, !chars[start - 1].isWhitespace { start -= 1 }
+        while end < chars.count - 1, !chars[end + 1].isWhitespace { end += 1 }
+        return String(chars[start...end]).trimmingCharacters(in: .punctuationCharacters)
+    }
+}
+
+private extension View {
+    func tappableText(_ text: String, fontSize: CGFloat, lineSpacing: CGFloat = 0,
+                      onWordTap: @escaping (String) -> Void) -> some View {
+        modifier(TappableText(text: text, fontSize: fontSize, lineSpacing: lineSpacing,
+                              onWordTap: onWordTap))
+    }
+}
+
+// MARK: - 查词结果（与翻译一样自然平铺；释义/例句可继续点词嵌套查词）
+
+struct WordCard: View {
+    let result: DictionaryResult
+
+    @State private var nested: [LookupEntry] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // 单词单独一行（鱿鱼红）
+            Text(result.word.isEmpty ? "—" : result.word)
+                .font(PixelFont.font(26))
+                .foregroundColor(.sgRed)
+                .crtText()
+            // 音标一行（鱿鱼绿，点击发音）
+            if !result.phonetic.isEmpty {
+                Button {
+                    speak()
+                } label: {
+                    Text(result.phonetic)
+                        .font(PixelFont.font(18))
+                        .foregroundColor(.sgGreen)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
+            }
+            if !result.meaning.isEmpty && !isChineseWord {
+                // 多条释义按 ①②③ 拆成独立段落，像 Markdown 列表；每条可点词
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(meaningItems(result.meaning).enumerated()), id: \.offset) { _, item in
+                        Text(item)
+                            .font(PixelFont.font(22))
+                            .foregroundColor(.white)
+                            .lineSpacing(7)
+                            .textSelection(.enabled)
+                            .crtText()
+                            .tappableText(item, fontSize: 22, lineSpacing: 7) { word in
+                                appendLookup(word)
+                            }
+                    }
+                }
+                .padding(.top, 14)
+            }
+            if !result.example.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(result.example)
+                        .font(PixelFont.font(22))
+                        .foregroundColor(.white)
+                        .lineSpacing(6)
+                        .textSelection(.enabled)
+                        .crtText()
+                        .tappableText(result.example, fontSize: 22, lineSpacing: 6) { word in
+                            appendLookup(word)
+                        }
+                    if !result.exampleTranslation.isEmpty {
+                        Text(result.exampleTranslation)
+                            .font(PixelFont.font(18))
+                            .foregroundColor(.pxInk2)
+                            .lineSpacing(5)
+                            .textSelection(.enabled)
+                            .tappableText(result.exampleTranslation, fontSize: 18, lineSpacing: 5) { word in
+                                appendLookup(word)
+                            }
+                    }
+                }
+                .padding(.top, 14)
+            }
+            // 继续点词：无限向下追加（缩进像 markdown 嵌套列表）
+            ForEach(nested) { entry in
+                Group {
+                    if let dictResult = entry.result {
+                        WordCard(result: dictResult)
+                    } else {
+                        LoadingDots(text: "查询中")
+                    }
+                }
+                .padding(.top, 16)
+                .padding(.leading, 20)
+            }
+        }
+    }
+
+    private func appendLookup(_ word: String) {
+        guard !nested.contains(where: { $0.word == word }) else { return }
+        let entry = LookupEntry(word: word, result: nil)
+        nested.append(entry)
+        let id = entry.id
+        Task { @MainActor in
+            do {
+                let dictResult = try await DeepSeekService.shared.lookup(word)
+                guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
+                nested[idx].result = dictResult
+            } catch {
+                nested.removeAll { $0.id == id }
+            }
+        }
+    }
+
+    /// 朗读：中文词读对应英文词，英文词读词条本身
+    private func speak() {
+        let target = pronunciationWord
+        let cjk = target.unicodeScalars.filter { $0.properties.isIdeographic }.count
+        let english = Double(cjk) / Double(max(target.count, 1)) <= 0.3
+        SpeechService.speak(target, english: english)
+    }
+
+    /// 查的是中文词（结果词条含汉字）：不显示释义，只给英文词+音标+例句
+    private var isChineseWord: Bool {
+        let cjk = result.word.unicodeScalars.filter { $0.properties.isIdeographic }.count
+        return Double(cjk) / Double(max(result.word.count, 1)) > 0.3
+    }
+
+    /// 要发音的内容：中文词取音标栏里的英文词（/…/ word），英文词直接读词条
+    private var pronunciationWord: String {
+        if isChineseWord {
+            if let last = result.phonetic.split(separator: "/").last {
+                let word = last.trimmingCharacters(in: .whitespaces)
+                if !word.isEmpty {
+                    return word
+                }
+            }
+        }
+        return result.word
+    }
+
+    /// 按 ①②③ 拆分释义条目
+    private func meaningItems(_ meaning: String) -> [String] {
+        let items = meaning.components(separatedBy: CharacterSet(charactersIn: "①②③④⑤"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        return items.isEmpty ? [meaning] : items
+    }
+}

@@ -1,0 +1,174 @@
+import SwiftUI
+
+// MARK: - 老电视 CRT 扫描线覆盖层
+// 参数照搬 squid-game-price-board 的 crt preset「consumer-tv」：
+// 扫描线 300 线、厚度 0.68、暗化到 38%、向上缓慢滚动（速度 0.8）
+
+struct TVScanlines: View {
+    private let count = 300.0       // 扫描线数量
+    private let thickness = 0.68    // thicknessFactor = mix(0.05, 0.95, 0.7)
+    private let intensity = 0.6
+    private let speed = 0.8         // lineSpeed
+
+    private var minIntensity: Double {
+        0.8 + (0.1 - 0.8) * intensity  // 0.38
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { context in
+            Canvas { ctx, size in
+                let t = context.date.timeIntervalSinceReferenceDate
+                var y: CGFloat = 0
+                while y < size.height {
+                    // 与 shader 一致：animatedUV.y -= time * lineSpeed（向上滚动）
+                    let uvY = (Double(y) + 0.5) / Double(size.height) + t * speed
+                    let pattern = sin(uvY * count * .pi * 2.0)
+                    let mask = Self.smoothstep(-thickness, thickness, pattern)
+                    let factor = minIntensity + (1 - minIntensity) * mask
+                    let alpha = 1 - factor
+                    if alpha > 0.01 {
+                        ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)),
+                                 with: .color(.black.opacity(alpha)))
+                    }
+                    y += 1
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
+        let t = min(1, max(0, (x - e0) / (e1 - e0)))
+        return t * t * (3 - 2 * t)
+    }
+}
+
+// MARK: - CRT 暗角（自实现：像素块径向渐变，模拟显像管立体感）
+
+struct CRTVignette: View {
+    private let cell: CGFloat = 8        // 像素块大小
+    private let inner: Double = 0.62     // 内圈（不暗）
+    private let strength: Double = 0.38  // 边缘暗化强度
+
+    var body: some View {
+        Canvas { ctx, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let maxDist = hypot(size.width / 2, size.height / 2)
+            var gy: CGFloat = 0
+            while gy < size.height {
+                var gx: CGFloat = 0
+                while gx < size.width {
+                    let d = hypot(gx + cell / 2 - center.x, gy + cell / 2 - center.y) / maxDist
+                    let a = Self.smoothstep(inner, 1.0, d) * strength
+                    if a > 0.005 {
+                        ctx.fill(Path(CGRect(x: gx, y: gy, width: cell, height: cell)),
+                                 with: .color(.black.opacity(a)))
+                    }
+                    gx += cell
+                }
+                gy += cell
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
+        let t = min(1, max(0, (x - e0) / (e1 - e0)))
+        return t * t * (3 - 2 * t)
+    }
+}
+
+// MARK: - CRT 文字效果（自实现：色差红蓝错位 + 磷光辉光）
+
+struct CRTTextEffect: ViewModifier {
+    var glowRadius: CGFloat = 1.2
+    var glowOpacity: Double = 0.25
+    var shift: CGFloat = 0.5   // 色差错位量
+
+    func body(content: Content) -> some View {
+        ZStack {
+            // 磷光辉光：背后模糊副本
+            content
+                .blur(radius: glowRadius)
+                .opacity(glowOpacity)
+            // 色差：红副本左移、绿副本右移（鱿鱼红绿），screen 混合
+            content
+                .foregroundColor(.red)
+                .offset(x: -shift)
+                .blendMode(.screen)
+            content
+                .foregroundColor(.sgGreen)
+                .offset(x: shift)
+                .blendMode(.screen)
+            // 原字
+            content
+        }
+    }
+}
+
+extension View {
+    func crtText() -> some View {
+        modifier(CRTTextEffect())
+    }
+}
+
+// MARK: - 加载动画（省略号）
+
+struct LoadingDots: View {
+    let text: String
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.3)) { context in
+            let n = Int(context.date.timeIntervalSinceReferenceDate / 0.3) % 4
+            HStack(spacing: 0) {
+                Text(text)
+                Text(String(repeating: ".", count: n))
+            }
+            .font(PixelFont.font(18))
+            .foregroundColor(.pxInk2)
+        }
+    }
+}
+
+// MARK: - 方向标签
+
+struct DirectionChip: View {
+    let source: String
+    let target: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(langName(source))
+            Text(">")
+            Text(langName(target))
+        }
+        .font(PixelFont.font(14))
+        .foregroundColor(.pxCyan)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+    }
+
+    private func langName(_ code: String) -> String {
+        switch code {
+        case "zh": return "中"
+        case "en": return "英"
+        case "ja": return "日"
+        default: return code
+        }
+    }
+}
+
+// MARK: - 像素图标（最近邻放大保锐利）
+
+struct PixelIcon: View {
+    let name: String
+    var size: CGFloat = 26
+
+    var body: some View {
+        Image(name)
+            .resizable()
+            .interpolation(.none)
+            .frame(width: size, height: size)
+    }
+}
