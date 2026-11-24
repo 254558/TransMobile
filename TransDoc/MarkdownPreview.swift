@@ -10,9 +10,9 @@ enum PreviewStyle {
 
     var isDark: Bool { self != .paper }
 
-    var crtGlowRadius: CGFloat { self == .screenPDF ? 2.6 : 1.2 }
-    var crtGlowOpacity: Double { self == .screenPDF ? 0.55 : 0.25 }
-    var crtShift: CGFloat { self == .screenPDF ? 1.2 : 0.5 }
+    var crtGlowRadius: CGFloat { self == .screenPDF ? 2.0 : 1.2 }
+    var crtGlowOpacity: Double { self == .screenPDF ? 0.42 : 0.25 }
+    var crtShift: CGFloat { self == .screenPDF ? 1.0 : 0.5 }
 
     var text: Color { isDark ? .white : Color(hex: 0x1A1A1A) }
     var bold: Color { isDark ? .sgGreen : Color(hex: 0x1B8A3A) }
