@@ -5,14 +5,7 @@ import SwiftUI
 enum PreviewStyle {
     case screen
     case paper
-    /// PDF 导出：黑底 + 更强的 CRT（辉光/色差/扫描线放大，缩小查看也看得出）
-    case screenPDF
-
     var isDark: Bool { self != .paper }
-
-    var crtGlowRadius: CGFloat { self == .screenPDF ? 2.0 : 1.2 }
-    var crtGlowOpacity: Double { self == .screenPDF ? 0.42 : 0.25 }
-    var crtShift: CGFloat { self == .screenPDF ? 1.0 : 0.5 }
 
     var text: Color { isDark ? .white : Color(hex: 0x1A1A1A) }
     var bold: Color { isDark ? .sgGreen : Color(hex: 0x1B8A3A) }
@@ -206,7 +199,7 @@ struct MarkdownPreview: View {
         case .heading(let level):
             Text(InlineMarkdown.attributed(text, size: headingSize(level), style: style))
                 .lineSpacing(8)
-                .crtText(enabled: style.isDark, glowRadius: style.crtGlowRadius, glowOpacity: style.crtGlowOpacity, shift: style.crtShift)
+                .crtText(enabled: style.isDark)
                 .padding(.top, level == 1 ? 22 : 18)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -214,7 +207,7 @@ struct MarkdownPreview: View {
         case .paragraph:
             Text(InlineMarkdown.attributed(text, size: 20, style: style))
                 .lineSpacing(10)
-                .crtText(enabled: style.isDark, glowRadius: style.crtGlowRadius, glowOpacity: style.crtGlowOpacity, shift: style.crtShift)
+                .crtText(enabled: style.isDark)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
@@ -226,7 +219,7 @@ struct MarkdownPreview: View {
                     .foregroundColor(style.marker)
                 Text(InlineMarkdown.attributed(text, size: 20, style: style))
                     .lineSpacing(8)
-                    .crtText(enabled: style.isDark, glowRadius: style.crtGlowRadius, glowOpacity: style.crtGlowOpacity, shift: style.crtShift)
+                    .crtText(enabled: style.isDark)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
@@ -241,7 +234,7 @@ struct MarkdownPreview: View {
                 Text(InlineMarkdown.attributed(text, size: 20, style: style,
                                                color: checked ? style.dim : nil))
                     .lineSpacing(8)
-                    .crtText(enabled: style.isDark, glowRadius: style.crtGlowRadius, glowOpacity: style.crtGlowOpacity, shift: style.crtShift)
+                    .crtText(enabled: style.isDark)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
@@ -252,7 +245,7 @@ struct MarkdownPreview: View {
             // 竖线用 overlay 包住文本，避免 Rectangle 撑满父容器高度
             Text(InlineMarkdown.attributed(text, size: 20, style: style, color: style.quoteText))
                 .lineSpacing(8)
-                .crtText(enabled: style.isDark, glowRadius: style.crtGlowRadius, glowOpacity: style.crtGlowOpacity, shift: style.crtShift)
+                .crtText(enabled: style.isDark)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) {

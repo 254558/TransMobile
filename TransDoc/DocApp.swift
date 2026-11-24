@@ -26,9 +26,6 @@ struct TransDocApp: App {
                     .keyboardShortcut("s", modifiers: .command)
                 Button("另存为…") { store.saveAs() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
-                Divider()
-                Button("导出 PDF（英文版）") { store.exportPDF() }
-                    .keyboardShortcut("e", modifiers: [.command, .shift])
             }
             CommandGroup(after: .toolbar) {
                 Button(store.showSource ? "正常版（渲染）" : "代码模式（源码）") {

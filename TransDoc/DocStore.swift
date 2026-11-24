@@ -42,15 +42,6 @@ final class DocStore: ObservableObject {
         }
         translator.update(text)
 
-        #if DEBUG
-        // 调试自检：DOC_AUTOTEST_PDF=1 时启动 25 秒后自动导出到 /tmp/autotest.pdf
-        if ProcessInfo.processInfo.environment["DOC_AUTOTEST_PDF"] == "1" {
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(25))
-                exportPDF(to: URL(fileURLWithPath: "/tmp/autotest.pdf"), blocks: translator.blocks)
-            }
-        }
-        #endif
     }
 
     /// 文本变化：存草稿 + 防抖翻译
@@ -115,55 +106,6 @@ final class DocStore: ObservableObject {
         if let markdown = UTType(filenameExtension: "markdown") { types.append(markdown) }
         types.append(.plainText)
         return types
-    }
-
-    // MARK: - 导出 PDF（英文版，白底黑字）
-
-    func exportPDF() {
-        let blocks = translator.blocks
-        guard !blocks.isEmpty else { return }
-
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.pdf]
-        let base = fileURL?.deletingPathExtension().lastPathComponent ?? "英文版"
-        panel.nameFieldStringValue = "\(base)-EN.pdf"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        exportPDF(to: url, blocks: blocks)
-    }
-
-    private func exportPDF(to url: URL, blocks: [MDBlock]) {
-        // CRT 电视效果版式（PDF 专用强化参数：缩小查看也看得出）
-        let content = ZStack {
-            Color.black
-
-            MarkdownPreview(blocks: blocks, translator: translator, style: .screenPDF)
-                .padding(.horizontal, 44)
-                .padding(.vertical, 40)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            TVScanlines(staticTime: 0, count: 300, thickness: 0.72, intensity: 0.92, lineHeight: 2)
-            CRTVignette(cell: 10, inner: 0.45, strength: 0.62)
-        }
-        .frame(width: 760, alignment: .leading)
-
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 2
-
-        var succeeded = false
-        renderer.render { size, renderInContext in
-            var mediaBox = CGRect(origin: .zero, size: size)
-            guard let consumer = CGDataConsumer(url: url as CFURL),
-                  let ctx = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return }
-            ctx.beginPDFPage(nil)
-            renderInContext(ctx)
-            ctx.endPDFPage()
-            ctx.closePDF()
-            succeeded = true
-        }
-        if !succeeded {
-            Self.alert("导出失败", "无法生成 PDF")
-        }
     }
 
     // MARK: - 提示
