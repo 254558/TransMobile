@@ -39,8 +39,8 @@ struct EditorView: View {
             TextField("", text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(PixelFont.font(26))
-                .foregroundColor(.white)
-                .tint(.sgGreen)
+                .foregroundColor(.pxText)
+                .tint(.pxCursor)
                 .focused($editorFocused)
                 .lineLimit(1...12)
                 #if os(iOS)
@@ -54,7 +54,7 @@ struct EditorView: View {
                     if text.isEmpty {
                         Text("输入单词或句子")
                             .font(PixelFont.font(26))
-                            .foregroundColor(.white.opacity(0.18))
+                            .foregroundColor(.pxText.opacity(0.18))
                             .allowsHitTesting(false)
                     }
                     #endif
@@ -246,7 +246,7 @@ struct ResultCard: View {
 struct ScrambleText: View {
     let text: String
     var fontSize: CGFloat = 26
-    var color: Color = .white
+    var color: Color = .pxText
     var onWordTap: ((String) -> Void)? = nil
 
     @State private var display: [Character] = []
@@ -471,7 +471,7 @@ struct WordCard: View {
                     ForEach(Array(meaningItems(result.meaning).enumerated()), id: \.offset) { _, item in
                         Text(item)
                             .font(PixelFont.font(22))
-                            .foregroundColor(.white)
+                            .foregroundColor(.pxText)
                             .lineSpacing(7)
                             .textSelection(.enabled)
                             .crtText()
@@ -486,7 +486,7 @@ struct WordCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(result.example)
                         .font(PixelFont.font(22))
-                        .foregroundColor(.white)
+                        .foregroundColor(.pxText)
                         .lineSpacing(6)
                         .textSelection(.enabled)
                         .crtText()

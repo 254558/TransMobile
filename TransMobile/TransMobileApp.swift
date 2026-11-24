@@ -32,7 +32,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.pxBg.ignoresSafeArea()
 
             EditorView(text: $inputText)
                 .padding(.horizontal, 16)

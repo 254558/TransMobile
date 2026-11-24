@@ -4,11 +4,16 @@ import CoreText
 // MARK: - 调色板
 
 extension Color {
-    static let pxInk2 = Color(hex: 0x4A5B8C)    // 次要蓝灰
-    static let pxCyan = Color(hex: 0x1E7FE0)    // 蓝（词性/操作）
-    static let lcdText = Color(hex: 0x9BBC0F)   // 光标绿（备用）
-    static let sgGreen = Color(hex: 0x66FF88)   // 鱿鱼奖金榜绿
-    static let sgRed = Color(hex: 0xFF2B2B)     // 鱿鱼奖金榜红/音标/喇叭
+    // VSCode Dark+ 配色
+    static let pxBg = Color(hex: 0x1E1E1E)      // 编辑器背景
+    static let pxText = Color(hex: 0xD4D4D4)    // 主文字
+    static let pxCursor = Color(hex: 0xAEAFAD)  // 光标
+    static let pxInk2 = Color(hex: 0x808080)    // 次要灰（注释/例句翻译）
+    static let pxCyan = Color(hex: 0x569CD6)    // 关键字蓝（标签/强调）
+    static let lcdText = Color(hex: 0x9CDCFE)   // 变量浅蓝（音标）
+    static let sgGreen = Color(hex: 0x4EC9B0)   // 类型青绿（词条/圆点/引用）
+    static let sgRed = Color(hex: 0xCE9178)     // 字符串橙（词头/次要强调）
+    static let pxCode = Color(hex: 0xB5CEA8)    // 数字/常量浅绿
 
     init(hex: UInt32) {
         self.init(
