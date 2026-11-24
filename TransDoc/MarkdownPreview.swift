@@ -1,5 +1,25 @@
 import SwiftUI
 
+// MARK: - 渲染风格（屏幕黑底 / 导出的白底文档）
+
+enum PreviewStyle {
+    case screen
+    case paper
+
+    var text: Color { self == .screen ? .white : Color(hex: 0x1A1A1A) }
+    var bold: Color { self == .screen ? .sgGreen : Color(hex: 0x1B8A3A) }
+    var italic: Color { self == .screen ? Color(hex: 0x9BB0D8) : Color(hex: 0x4A5B8C) }
+    var code: Color { self == .screen ? .pxCyan : Color(hex: 0x1E7FE0) }
+    var codeBackground: Color { self == .screen ? Color.white.opacity(0.08) : Color.black.opacity(0.07) }
+    var codeBlockBackground: Color { self == .screen ? Color.white.opacity(0.05) : Color.black.opacity(0.05) }
+    var codeBlockText: Color { self == .screen ? .sgGreen : Color(hex: 0x1B8A3A) }
+    var quoteBar: Color { self == .screen ? Color.sgGreen.opacity(0.5) : Color(hex: 0x1B8A3A).opacity(0.55) }
+    var quoteText: Color { self == .screen ? Color(hex: 0x9BB0D8) : Color(hex: 0x3A4A6B) }
+    var divider: Color { self == .screen ? Color.white.opacity(0.18) : Color.black.opacity(0.16) }
+    var marker: Color { self == .screen ? .sgGreen : Color(hex: 0x1B8A3A) }
+    var label: Color { self == .screen ? .pxInk2 : Color(hex: 0x6B7280) }
+}
+
 // MARK: - 行内 Markdown 渲染
 // 支持 **粗体**、*斜体*、`代码`、[链接](url)
 // 点阵字体只有一个字重，所以用颜色区分语义
@@ -78,23 +98,24 @@ enum InlineMarkdown {
         return segments
     }
 
-    static func attributed(_ source: String, size: CGFloat, color: Color = .white) -> AttributedString {
+    static func attributed(_ source: String, size: CGFloat,
+                           style: PreviewStyle, color: Color? = nil) -> AttributedString {
         var out = AttributedString()
         for segment in parse(source) {
             var piece = AttributedString(segment.text)
             piece.font = PixelFont.font(size)
             switch segment.style {
             case .normal:
-                piece.foregroundColor = color
+                piece.foregroundColor = color ?? style.text
             case .bold:
-                piece.foregroundColor = .sgGreen
+                piece.foregroundColor = style.bold
             case .italic:
-                piece.foregroundColor = Color(hex: 0x9BB0D8)
+                piece.foregroundColor = style.italic
             case .code:
-                piece.foregroundColor = .pxCyan
-                piece.backgroundColor = Color.white.opacity(0.08)
+                piece.foregroundColor = style.code
+                piece.backgroundColor = style.codeBackground
             case .link:
-                piece.foregroundColor = .pxCyan
+                piece.foregroundColor = style.code
                 piece.underlineStyle = .single
             }
             out += piece
@@ -108,6 +129,7 @@ enum InlineMarkdown {
 struct MarkdownPreview: View {
     let blocks: [MDBlock]
     @ObservedObject var translator: DocTranslator
+    var style: PreviewStyle = .screen
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -124,17 +146,17 @@ struct MarkdownPreview: View {
 
         switch block.kind {
         case .heading(let level):
-            Text(InlineMarkdown.attributed(text, size: headingSize(level), color: .white))
+            Text(InlineMarkdown.attributed(text, size: headingSize(level), style: style))
                 .lineSpacing(8)
-                .crtText()
+                .crtText(enabled: style == .screen)
                 .padding(.top, level == 1 ? 22 : 18)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
         case .paragraph:
-            Text(InlineMarkdown.attributed(text, size: 20))
+            Text(InlineMarkdown.attributed(text, size: 20, style: style))
                 .lineSpacing(10)
-                .crtText()
+                .crtText(enabled: style == .screen)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
@@ -143,10 +165,10 @@ struct MarkdownPreview: View {
             HStack(alignment: .top, spacing: 8) {
                 Text(block.marker.trimmingCharacters(in: .whitespaces))
                     .font(PixelFont.font(20))
-                    .foregroundColor(.sgGreen)
-                Text(InlineMarkdown.attributed(text, size: 20))
+                    .foregroundColor(style.marker)
+                Text(InlineMarkdown.attributed(text, size: 20, style: style))
                     .lineSpacing(8)
-                    .crtText()
+                    .crtText(enabled: style == .screen)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
@@ -156,11 +178,11 @@ struct MarkdownPreview: View {
         case .quote(let level):
             HStack(alignment: .top, spacing: 12) {
                 Rectangle()
-                    .fill(Color.sgGreen.opacity(0.5))
+                    .fill(style.quoteBar)
                     .frame(width: 2)
-                Text(InlineMarkdown.attributed(text, size: 20, color: Color(hex: 0x9BB0D8)))
+                Text(InlineMarkdown.attributed(text, size: 20, style: style, color: style.quoteText))
                     .lineSpacing(8)
-                    .crtText()
+                    .crtText(enabled: style == .screen)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
@@ -172,23 +194,23 @@ struct MarkdownPreview: View {
                 if !lang.isEmpty {
                     Text(lang.uppercased())
                         .font(PixelFont.font(14))
-                        .foregroundColor(.pxInk2)
+                        .foregroundColor(style.label)
                         .padding(.bottom, 6)
                 }
                 Text(block.content)
                     .font(PixelFont.font(18))
-                    .foregroundColor(.sgGreen)
+                    .foregroundColor(style.codeBlockText)
                     .lineSpacing(6)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(14)
-            .background(Color.white.opacity(0.05))
+            .background(style.codeBlockBackground)
             .padding(.vertical, 8)
 
         case .divider:
             Rectangle()
-                .fill(Color.white.opacity(0.18))
+                .fill(style.divider)
                 .frame(height: 1)
                 .padding(.vertical, 14)
         }

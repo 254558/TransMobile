@@ -85,31 +85,36 @@ struct CRTTextEffect: ViewModifier {
     var glowRadius: CGFloat = 1.2
     var glowOpacity: Double = 0.25
     var shift: CGFloat = 0.5   // 色差错位量
+    var enabled: Bool = true
 
     func body(content: Content) -> some View {
-        ZStack {
-            // 磷光辉光：背后模糊副本
+        if !enabled {
             content
-                .blur(radius: glowRadius)
-                .opacity(glowOpacity)
-            // 色差：红副本左移、绿副本右移（鱿鱼红绿），screen 混合
-            content
-                .foregroundColor(.red)
-                .offset(x: -shift)
-                .blendMode(.screen)
-            content
-                .foregroundColor(.sgGreen)
-                .offset(x: shift)
-                .blendMode(.screen)
-            // 原字
-            content
+        } else {
+            ZStack {
+                // 磷光辉光：背后模糊副本
+                content
+                    .blur(radius: glowRadius)
+                    .opacity(glowOpacity)
+                // 色差：红副本左移、绿副本右移（鱿鱼红绿），screen 混合
+                content
+                    .foregroundColor(.red)
+                    .offset(x: -shift)
+                    .blendMode(.screen)
+                content
+                    .foregroundColor(.sgGreen)
+                    .offset(x: shift)
+                    .blendMode(.screen)
+                // 原字
+                content
+            }
         }
     }
 }
 
 extension View {
-    func crtText() -> some View {
-        modifier(CRTTextEffect())
+    func crtText(enabled: Bool = true) -> some View {
+        modifier(CRTTextEffect(enabled: enabled))
     }
 }
 
