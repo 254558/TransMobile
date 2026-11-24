@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 
 /// Typora 风格：上面是打字画布（光标闪烁、直接输入），
 /// 下面是自动搜索出的结果（词→词典，句→翻译）。
@@ -33,13 +37,28 @@ struct EditorView: View {
         VStack(alignment: .leading, spacing: 0) {
             // 打字画布（随内容长高）
             TextField("", text: $text, axis: .vertical)
+                .textFieldStyle(.plain)
                 .font(PixelFont.font(26))
                 .foregroundColor(.white)
                 .tint(.sgGreen)
                 .focused($editorFocused)
                 .lineLimit(1...12)
+                #if os(iOS)
                 .textInputAutocapitalization(.never)
+                #endif
                 .autocorrectionDisabled()
+                .frame(minHeight: 32)
+                .overlay(alignment: .topLeading) {
+                    // macOS 局部提示（空窗口在黑底上完全不可见，给一点指引）
+                    #if os(macOS)
+                    if text.isEmpty {
+                        Text("输入单词或句子")
+                            .font(PixelFont.font(26))
+                            .foregroundColor(.white.opacity(0.18))
+                            .allowsHitTesting(false)
+                    }
+                    #endif
+                }
 
             // 结果区（与输入之间留一段自然空行；点空白处收起键盘）
             ScrollView {
@@ -383,7 +402,11 @@ private struct TappableText: ViewModifier {
     static func hitWord(in text: String, at point: CGPoint, width: CGFloat,
                         fontSize: CGFloat, lineSpacing: CGFloat) -> String? {
         guard !text.isEmpty, width > 0 else { return nil }
+        #if os(iOS)
         let font = UIFont(name: PixelFont.postScriptName, size: fontSize) ?? .systemFont(ofSize: fontSize)
+        #else
+        let font = NSFont(name: PixelFont.postScriptName, size: fontSize) ?? .systemFont(ofSize: fontSize)
+        #endif
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
         let storage = NSTextStorage(string: text, attributes: [.font: font, .paragraphStyle: paragraph])

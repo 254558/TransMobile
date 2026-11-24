@@ -7,10 +7,20 @@ struct TransMobileApp: App {
     }
 
     var body: some Scene {
+        #if os(macOS)
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
         }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 560, height: 760)
+        .windowResizability(.contentMinSize)
+        #else
+        WindowGroup {
+            RootView()
+                .preferredColorScheme(.dark)
+        }
+        #endif
     }
 }
 
@@ -27,11 +37,15 @@ struct RootView: View {
             EditorView(text: $inputText)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+            #if os(macOS)
+                .padding(.top, 12)   // 隐藏标题栏后给红绿灯留一点呼吸
+            #endif
 
             // 老电视：扫描线 + 暗角（覆盖全界面，不挡交互）
             TVScanlines()
             CRTVignette()
         }
+        .frame(minWidth: 420, minHeight: 480)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 inputText = ""

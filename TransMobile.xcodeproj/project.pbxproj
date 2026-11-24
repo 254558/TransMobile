@@ -7,18 +7,30 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C177A3689BF5C7AC3FD039FF /* Assets.xcassets */; };
+		2C72BFC50936808E411BD353 /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
 		3AB9AA18B030E653E2B6ED29 /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */; };
 		44CDC412F790B27A09C398A4 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
 		4A8BF12B4A5E1095843ED49A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D21078D138113D58DE5127A1 /* Theme.swift */; };
 		4BC097D9C87BB0C884C262B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C177A3689BF5C7AC3FD039FF /* Assets.xcassets */; };
+		4EF32F673D96671AF05E6BA6 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */; };
+		5A27C912B952BE6A03A5187E /* TranslationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 414CC75AF602F15160FD4043 /* TranslationResult.swift */; };
+		64598775C6F7F51057022EAB /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */; };
+		67ADBDF3F2DBEBEC4EE1AD27 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D21078D138113D58DE5127A1 /* Theme.swift */; };
 		7447D236FADA0F8F231B2DCE /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */; };
+		88107FE880842B5DDDA46DAC /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73806FE83DE8D5DD5C3517C3 /* SearchView.swift */; };
+		8FD33A3572D2AD1C22B99F77 /* LanguageDetect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9E03A559480D3177776B25 /* LanguageDetect.swift */; };
 		935A9BD5ED07DEE493FA84F3 /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */; };
 		93F89714660664930A5A431F /* DictionaryResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DA24D5C8B7E4E74538CF4B /* DictionaryResult.swift */; };
 		A3024D69291CF35466F6300E /* TranslationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 414CC75AF602F15160FD4043 /* TranslationResult.swift */; };
+		B0CF64014A0DCA1EBFC57965 /* DictionaryResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DA24D5C8B7E4E74538CF4B /* DictionaryResult.swift */; };
+		BAF14150B254E986FF7594F2 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
 		BFB7C5FE4F2FA616F0FF618E /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73806FE83DE8D5DD5C3517C3 /* SearchView.swift */; };
 		D7CC3B71FB5962682C656D95 /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
 		DD6E7E2A1A8F9FDC4EF7CA8B /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
 		DDEBE25B622CAB6C15395E05 /* LanguageDetect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9E03A559480D3177776B25 /* LanguageDetect.swift */; };
+		F30F5D59D7F199793759CDBC /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
+		F3A1C6753E681A038460B98E /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +46,7 @@
 		B4645C090A82F6CC7003E66B /* DeepSeekService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSeekService.swift; sourceTree = "<group>"; };
 		C177A3689BF5C7AC3FD039FF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D21078D138113D58DE5127A1 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		E2E1D272039DE21213541197 /* TransMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TransMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "fusion-pixel-12px-monospaced-zh_hans.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -75,6 +88,7 @@
 		97F344F8AB41E5CA44A400AA /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				E2E1D272039DE21213541197 /* TransMac.app */,
 				402B2014217D9E2998BC3E0B /* TransMobile.app */,
 			);
 			name = Products;
@@ -126,6 +140,24 @@
 			productReference = 402B2014217D9E2998BC3E0B /* TransMobile.app */;
 			productType = "com.apple.product-type.application";
 		};
+		28031C300283F7C547B3B988 /* TransMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3888CF180020B6E67E27588B /* Build configuration list for PBXNativeTarget "TransMac" */;
+			buildPhases = (
+				A8B55E8DC68BA44784FF1D01 /* Sources */,
+				7DBC1848B44D82D6BA6B6B2D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TransMac;
+			packageProductDependencies = (
+			);
+			productName = TransMac;
+			productReference = E2E1D272039DE21213541197 /* TransMac.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -136,6 +168,10 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					0A93A44D00177161D830EDBF = {
+						DevelopmentTeam = B9CMU8QK4A;
+						ProvisioningStyle = Automatic;
+					};
+					28031C300283F7C547B3B988 = {
 						DevelopmentTeam = B9CMU8QK4A;
 						ProvisioningStyle = Automatic;
 					};
@@ -156,6 +192,7 @@
 			projectRoot = "";
 			targets = (
 				0A93A44D00177161D830EDBF /* TransMobile */,
+				28031C300283F7C547B3B988 /* TransMac */,
 			);
 		};
 /* End PBXProject section */
@@ -170,9 +207,35 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7DBC1848B44D82D6BA6B6B2D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */,
+				64598775C6F7F51057022EAB /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A8B55E8DC68BA44784FF1D01 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BAF14150B254E986FF7594F2 /* AppConfig.swift in Sources */,
+				4EF32F673D96671AF05E6BA6 /* Components.swift in Sources */,
+				2C72BFC50936808E411BD353 /* DeepSeekService.swift in Sources */,
+				B0CF64014A0DCA1EBFC57965 /* DictionaryResult.swift in Sources */,
+				8FD33A3572D2AD1C22B99F77 /* LanguageDetect.swift in Sources */,
+				88107FE880842B5DDDA46DAC /* SearchView.swift in Sources */,
+				F3A1C6753E681A038460B98E /* SpeechService.swift in Sources */,
+				67ADBDF3F2DBEBEC4EE1AD27 /* Theme.swift in Sources */,
+				F30F5D59D7F199793759CDBC /* TransMobileApp.swift in Sources */,
+				5A27C912B952BE6A03A5187E /* TranslationResult.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D4719C46B8FA980429CCEAEB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -193,6 +256,52 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		3DD0B91EF06B3E746E37923D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = B9CMU8QK4A;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "随译";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zh.hi.trans.mac;
+				PRODUCT_NAME = "随译";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		5A2C7189F482A575BF4A6199 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = B9CMU8QK4A;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "随译";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zh.hi.trans.mac;
+				PRODUCT_NAME = "随译";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
 		73BDD1BB5BE4A54FAE5EF01F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -262,10 +371,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -324,11 +433,11 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -361,6 +470,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		3888CF180020B6E67E27588B /* Build configuration list for PBXNativeTarget "TransMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A2C7189F482A575BF4A6199 /* Debug */,
+				3DD0B91EF06B3E746E37923D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		D41D8A6AE49F85F42909F13E /* Build configuration list for PBXNativeTarget "TransMobile" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
