@@ -38,7 +38,6 @@ struct TransDocApp: App {
 
 struct DocView: View {
     @ObservedObject var store: DocStore
-    @FocusState private var editorFocused: Bool
 
     var body: some View {
         ZStack {
@@ -64,9 +63,6 @@ struct DocView: View {
         }
         .frame(minWidth: 520, minHeight: 600)
         .background(Color.black)
-        .onAppear {
-            editorFocused = true
-        }
         .onChange(of: store.text) { _, newValue in
             store.textChanged(newValue)
         }
@@ -76,15 +72,9 @@ struct DocView: View {
 
     private var editorPane: some View {
         ZStack(alignment: .topLeading) {
-            TextEditor(text: $store.text)
-                .font(PixelFont.font(18))
-                .foregroundColor(.white)
-                .tint(.sgGreen)
-                .focused($editorFocused)
-                .scrollContentBackground(.hidden)
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+            MacTextEditor(text: $store.text, fontSize: 18)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 4)
 
             if store.text.isEmpty {
                 Text("开始写 Markdown…")
@@ -123,7 +113,7 @@ struct DocView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         }
         .frame(minHeight: 200, maxHeight: .infinity)
     }

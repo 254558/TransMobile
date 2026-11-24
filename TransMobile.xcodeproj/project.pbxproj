@@ -33,6 +33,7 @@
 		BAF14150B254E986FF7594F2 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
 		BFB7C5FE4F2FA616F0FF618E /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73806FE83DE8D5DD5C3517C3 /* SearchView.swift */; };
 		C523A249D0D578D94BBD737A /* DocTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992AA63356956A8FD5895713 /* DocTranslator.swift */; };
+		C9A91A2259F12DAB2FAB46A7 /* MacTextEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2569CF2169477E709B472523 /* MacTextEditor.swift */; };
 		CBCC3F44D9926AD98F7945E1 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D21078D138113D58DE5127A1 /* Theme.swift */; };
 		D7CC3B71FB5962682C656D95 /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
 		DD6E7E2A1A8F9FDC4EF7CA8B /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
@@ -45,6 +46,7 @@
 
 /* Begin PBXFileReference section */
 		0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransMobileApp.swift; sourceTree = "<group>"; };
+		2569CF2169477E709B472523 /* MacTextEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTextEditor.swift; sourceTree = "<group>"; };
 		402B2014217D9E2998BC3E0B /* TransMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TransMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		414CC75AF602F15160FD4043 /* TranslationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationResult.swift; sourceTree = "<group>"; };
 		4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
@@ -118,6 +120,7 @@
 				FF3C96EA38460BDD7020B44E /* DocApp.swift */,
 				49BC5CBD8DA8405C83E9F75F /* DocStore.swift */,
 				992AA63356956A8FD5895713 /* DocTranslator.swift */,
+				2569CF2169477E709B472523 /* MacTextEditor.swift */,
 				C6E69CD021D3AD366DF4A3DC /* MarkdownModel.swift */,
 				D4B07B6DB09DD9A0DAE35928 /* MarkdownPreview.swift */,
 			);
@@ -290,6 +293,7 @@
 				30FDF0B7AB626AB048E3C145 /* DocApp.swift in Sources */,
 				FCAB47CFF8D277843EC05F08 /* DocStore.swift in Sources */,
 				C523A249D0D578D94BBD737A /* DocTranslator.swift in Sources */,
+				C9A91A2259F12DAB2FAB46A7 /* MacTextEditor.swift in Sources */,
 				6823A06009806D746AC527BA /* MarkdownModel.swift in Sources */,
 				697DABE551A4862A016A2A57 /* MarkdownPreview.swift in Sources */,
 				CBCC3F44D9926AD98F7945E1 /* Theme.swift in Sources */,
