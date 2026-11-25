@@ -19,6 +19,7 @@ struct EditorView: View {
     @State private var lastTranslation: TranslationResult?
     @State private var inputHeight: CGFloat = 34
     @State private var copiedToast = false
+    @State private var toastText = "已复制英文"
     @State private var confettiStart = Date()
     @State private var lastCopyAt: Date = .distantPast
     @FocusState private var editorFocused: Bool
@@ -61,11 +62,7 @@ struct EditorView: View {
                 editorFocused = false
             }
             #if os(iOS)
-            .scrollBounceBehavior(.always, axes: .vertical)
-            // 下拉 = 复制英文（系统刷新位置 + 额外的手势兜底）
-            .refreshable {
-                await pullToCopyWithFeedback()
-            }
+            // 下拉 = 复制英文（只用手势，不要系统的刷新转圈）
             .simultaneousGesture(
                 DragGesture(minimumDistance: 12)
                     .onEnded { value in
@@ -86,7 +83,7 @@ struct EditorView: View {
         }
         .overlay(alignment: .top) {
             if copiedToast {
-                Text("已复制英文")
+                Text(toastText)
                     .font(PixelFont.font(16))
                     .foregroundColor(.pxPurple)
                     .padding(.horizontal, 14)
@@ -219,7 +216,16 @@ struct EditorView: View {
         let now = Date()
         guard now.timeIntervalSince(lastCopyAt) > 0.45 else { return }
         lastCopyAt = now
-        guard let english = currentEnglish, !english.isEmpty else { return }
+        guard let english = currentEnglish, !english.isEmpty else {
+            // 没有结果时也给反馈，便于确认手势是否生效
+            await MainActor.run {
+                toastText = "还没有可复制的英文"
+                withAnimation { copiedToast = true }
+            }
+            try? await Task.sleep(for: .milliseconds(900))
+            await MainActor.run { withAnimation { copiedToast = false } }
+            return
+        }
         await MainActor.run {
             #if os(iOS)
             UIPasteboard.general.string = english
@@ -228,6 +234,7 @@ struct EditorView: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(english, forType: .string)
             #endif
+            toastText = "已复制英文"
             confettiStart = Date()
             withAnimation { copiedToast = true }
         }
