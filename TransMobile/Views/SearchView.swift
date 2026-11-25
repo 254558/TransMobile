@@ -55,16 +55,9 @@ struct EditorView: View {
                         }
                     }
                 #else
-                TextField("", text: $text, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(PixelFont.font(26))
-                    .foregroundColor(.pxText)
-                    .tint(.pxCursor)
-                    .focused($editorFocused)
-                    .lineLimit(1...12)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .frame(minHeight: 32)
+                TerminalTextInput(text: $text, height: $inputHeight, fontSize: 26)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: inputHeight)
                 #endif
             }
 

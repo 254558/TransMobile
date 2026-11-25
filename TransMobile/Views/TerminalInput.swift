@@ -299,3 +299,164 @@ struct TerminalInput: NSViewRepresentable {
 }
 
 #endif
+
+#if os(iOS)
+
+/// iOS 版终端输入框：UITextView + 隐藏系统光标 + 自绘光标
+/// （末尾星形图标，文本中间红色细线，与 macOS 版一致）
+struct TerminalTextInput: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var height: CGFloat
+    var fontSize: CGFloat = 26
+
+    func makeUIView(context: Context) -> UITextView {
+        let tv = UITextView()
+        tv.delegate = context.coordinator
+        tv.backgroundColor = .clear
+        tv.textColor = .white
+        tv.tintColor = .clear             // 系统光标隐藏，改由自绘
+        tv.font = UIFont(name: PixelFont.postScriptName, size: fontSize)
+            ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        tv.textContainerInset = .zero
+        tv.textContainer.lineFragmentPadding = 0
+        tv.isScrollEnabled = false
+        tv.autocorrectionType = .no
+        tv.autocapitalizationType = .none
+        tv.spellCheckingType = .no
+        tv.text = text
+        context.coordinator.attach(to: tv)
+        return tv
+    }
+
+    func updateUIView(_ tv: UITextView, context: Context) {
+        if tv.text != text {
+            tv.text = text
+        }
+        if tv.font?.pointSize != fontSize {
+            tv.font = UIFont(name: PixelFont.postScriptName, size: fontSize)
+                ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        }
+        context.coordinator.updateHeight(tv, binding: $height)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, height: $height, fontSize: fontSize)
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        private var textBinding: Binding<String>
+        private var heightBinding: Binding<CGFloat>
+        private var fontSize: CGFloat
+
+        private let starView = UIImageView()
+        private let lineView = UIView()
+        private weak var textView: UITextView?
+        private var blinkTimer: Timer?
+        private var cursorOn = true
+
+        private let green = UIColor(red: 0x66 / 255.0, green: 0xFF / 255.0, blue: 0x88 / 255.0, alpha: 1)
+        private let red = UIColor(red: 1.0, green: 0x2B / 255.0, blue: 0x2B / 255.0, alpha: 1)
+
+        init(text: Binding<String>, height: Binding<CGFloat>, fontSize: CGFloat) {
+            self.textBinding = text
+            self.heightBinding = height
+            self.fontSize = fontSize
+        }
+
+        func attach(to tv: UITextView) {
+            textView = tv
+
+            starView.image = UIImage(named: "cursor_icon")?.withRenderingMode(.alwaysTemplate)
+            starView.tintColor = green
+            starView.contentMode = .scaleAspectFit
+            starView.isUserInteractionEnabled = false
+            tv.addSubview(starView)
+
+            lineView.backgroundColor = red
+            lineView.isUserInteractionEnabled = false
+            tv.addSubview(lineView)
+
+            startBlinking()
+            DispatchQueue.main.async { self.updateCursor() }
+        }
+
+        func textViewDidChange(_ tv: UITextView) {
+            textBinding.wrappedValue = tv.text
+            resetBlink()
+            updateHeight(tv, binding: heightBinding)
+        }
+
+        func textViewDidChangeSelection(_ tv: UITextView) {
+            resetBlink()
+        }
+
+        func updateHeight(_ tv: UITextView, binding: Binding<CGFloat>) {
+            let width = tv.bounds.width
+            guard width > 0 else { return }
+            let fitting = tv.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+            let h = min(max(fitting.height, 34), 260)
+            if abs(binding.wrappedValue - h) > 0.5 {
+                DispatchQueue.main.async { binding.wrappedValue = h }
+            }
+        }
+
+        private func resetBlink() {
+            cursorOn = true
+            updateCursor()
+            startBlinking()
+        }
+
+        private func startBlinking() {
+            blinkTimer?.invalidate()
+            blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                self.cursorOn.toggle()
+                self.updateCursor()
+            }
+        }
+
+        private func stopBlinking() {
+            blinkTimer?.invalidate()
+            blinkTimer = nil
+        }
+
+        deinit {
+            blinkTimer?.invalidate()
+        }
+
+        /// 计算插入点位置，摆放星形或红色细线
+        private func updateCursor() {
+            guard let tv = textView, let range = tv.selectedTextRange else { return }
+            let caret = tv.caretRect(for: range.start)
+            let nsLen = (tv.text as NSString).length
+            let atEnd = (tv.selectedRange.location >= nsLen)
+
+            let font = tv.font ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+            let charW = ("M" as NSString).size(withAttributes: [.font: font]).width
+
+            var rect = caret
+            if rect.height <= 0 || rect.height.isInfinite || rect.minY.isNaN {
+                let lineH = font.ascender - font.descender + font.leading
+                rect = CGRect(x: 0, y: 0, width: charW, height: lineH)
+            }
+
+            if atEnd {
+                let side = max(rect.height * 0.82, 10)
+                starView.frame = CGRect(x: rect.minX + 5,
+                                        y: rect.midY - side / 2,
+                                        width: side, height: side)
+                starView.isHidden = !cursorOn
+                lineView.isHidden = true
+            } else {
+                lineView.frame = CGRect(x: rect.minX - 1,
+                                        y: rect.minY,
+                                        width: 2,
+                                        height: rect.height)
+                lineView.isHidden = !cursorOn
+                starView.isHidden = true
+            }
+        }
+    }
+}
+
+#endif
