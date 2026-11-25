@@ -15,7 +15,7 @@ import UIKit
 final class BlockCursorTextView: NSTextView {
     var blockCursorColor: NSColor = NSColor(srgbRed: 0x66 / 255.0, green: 0xFF / 255.0, blue: 0x88 / 255.0, alpha: 1)
 
-    private let cursorView = NSView()
+    private let cursorView = NSImageView()
     private var blinkTimer: Timer?
     private var cursorOn = true
 
@@ -32,9 +32,10 @@ final class BlockCursorTextView: NSTextView {
 
     private func setupCursor() {
         wantsLayer = true
-        cursorView.wantsLayer = true
-        cursorView.layer?.backgroundColor = blockCursorColor.withAlphaComponent(0.55).cgColor
         if cursorView.superview == nil {
+            cursorView.image = NSImage(named: "cursor_icon")
+            cursorView.imageScaling = .scaleProportionallyUpOrDown
+            cursorView.contentTintColor = blockCursorColor
             addSubview(cursorView)
         }
         // 系统光标透明：任何路径都不再画线
@@ -116,7 +117,11 @@ final class BlockCursorTextView: NSTextView {
                               width: width, height: lr.height)
             }
         }
-        cursorView.frame = rect
+        // 图标做成正方形，边长略小于行高，垂直居中对齐行
+        let side = max(rect.height * 1.18, 12)
+        cursorView.frame = NSRect(x: rect.minX - (side - width) / 2,
+                                  y: rect.midY - side / 2,
+                                  width: side, height: side)
         cursorView.isHidden = !cursorOn
     }
 
