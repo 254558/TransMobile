@@ -399,8 +399,9 @@ struct ScrambleText: View {
                     try? await Task.sleep(for: .milliseconds(110))
                 }
                 if !Task.isCancelled {
-                    display = Array(text)
+                    // 保留下 Copied：闪完停在红色常驻，直到译文变化
                     suffixWhiteBlink = false
+                    display = base + Array(Self.copySuffix)
                 }
             }
         }
