@@ -79,27 +79,42 @@ final class BlockCursorTextView: NSTextView {
         let caret = min(selectedRange().location, nsLen)
         let width = charWidth()
         let f = font ?? .monospacedSystemFont(ofSize: 18, weight: .regular)
+        let inset = textContainerInset
 
         var rect: NSRect
         if nsLen == 0 || layout.numberOfGlyphs == 0 {
-            // 空文本：首行位置
             let lineH = f.ascender - f.descender + f.leading
-            rect = NSRect(x: textContainerInset.width,
-                          y: textContainerInset.height,
-                          width: width, height: lineH)
+            rect = NSRect(x: inset.width, y: inset.height, width: width, height: lineH)
+        } else if caret < nsLen {
+            // 插入点处有字符：贴着它的左边（行首/行中都正确）
+            let gi = layout.glyphIndexForCharacter(at: caret)
+            let gr = layout.boundingRect(forGlyphRange: NSRange(location: gi, length: 1), in: container)
+            let lr = layout.lineFragmentRect(forGlyphAt: gi, effectiveRange: nil)
+            rect = NSRect(x: gr.minX + inset.width, y: lr.minY + inset.height,
+                          width: width, height: lr.height)
         } else {
-            // 用前一个字符的右边（或首字符的左边）确定插入点 x，行片段确定 y
-            let charIndex = caret > 0 ? caret - 1 : 0
-            let safeChar = min(charIndex, nsLen - 1)
-            let glyphIndex = layout.glyphIndexForCharacter(at: safeChar)
-            let glyphRect = layout.boundingRect(forGlyphRange: NSRange(location: glyphIndex, length: 1),
-                                                in: container)
-            let lineRect = layout.lineFragmentRect(forGlyphAt: glyphIndex, effectiveRange: nil)
-            let x = caret > 0 ? glyphRect.maxX : glyphRect.minX
-            rect = NSRect(x: x + textContainerInset.width,
-                          y: lineRect.minY + textContainerInset.height,
-                          width: width,
-                          height: lineRect.height)
+            // 文本末尾：贴在最后一个字符右边
+            let last = nsLen - 1
+            let lastChar = (string as NSString).substring(with: NSRange(location: last, length: 1))
+            if lastChar == "\n" {
+                // 末尾是换行：放在最后的空行上
+                let extra = layout.extraLineFragmentRect
+                if !extra.isEmpty {
+                    rect = NSRect(x: extra.minX + inset.width, y: extra.minY + inset.height,
+                                  width: width, height: extra.height)
+                } else {
+                    let gi = layout.glyphIndexForCharacter(at: last)
+                    let lr = layout.lineFragmentRect(forGlyphAt: gi, effectiveRange: nil)
+                    rect = NSRect(x: lr.minX + inset.width, y: lr.maxY + inset.height,
+                                  width: width, height: lr.height)
+                }
+            } else {
+                let gi = layout.glyphIndexForCharacter(at: last)
+                let gr = layout.boundingRect(forGlyphRange: NSRange(location: gi, length: 1), in: container)
+                let lr = layout.lineFragmentRect(forGlyphAt: gi, effectiveRange: nil)
+                rect = NSRect(x: gr.maxX + inset.width, y: lr.minY + inset.height,
+                              width: width, height: lr.height)
+            }
         }
         cursorView.frame = rect
         cursorView.isHidden = !cursorOn
