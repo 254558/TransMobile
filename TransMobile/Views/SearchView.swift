@@ -385,10 +385,10 @@ struct ScrambleText: View {
                 try? await Task.sleep(for: .milliseconds(Self.waveStepMs))
             }
             if !Task.isCancelled {
-                // 波纹扫完：Copied 留下常驻（红色），直到译文变化
+                // 波纹扫完：译文保持紫色、Copied 常驻红色，直到译文变化
                 display = base + Array(Self.copySuffix)
                 glitched = []
-                waveRunning = false
+                waveRunning = true
                 waveRad = .infinity
             }
         }
@@ -421,6 +421,10 @@ struct ScrambleText: View {
     }
 
     private func scramble(to newText: String) {
+        // 新译文：恢复常规颜色，清掉波纹残留
+        waveRunning = false
+        waveRad = .infinity
+        glitched = []
         let newChars = Array(newText)
 
         // 长度变短：直接截断
