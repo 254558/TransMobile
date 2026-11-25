@@ -13,6 +13,10 @@ struct TVScanlines: View {
     var lineHeight: CGFloat = 1     // 单条线高度（PDF 导出加粗更明显）
     private let speed = 0.8         // lineSpeed
 
+    // 闪烁（夸张档，用来观察效果）：整屏压黑程度的低频起伏
+    var flickerAmount: Double = 0.45
+    var flickerHz: Double = 8.0
+
     private var minIntensity: Double {
         0.8 + (0.1 - 0.8) * intensity  // 0.38
     }
@@ -33,6 +37,13 @@ struct TVScanlines: View {
 
     private func canvas(at t: Double) -> some View {
         Canvas { ctx, size in
+            // 闪烁：整屏压黑，明暗随正弦起伏（夸张档非常明显）
+            if flickerAmount > 0 {
+                let level = flickerAmount * (0.5 + 0.5 * cos(t * flickerHz * 2 * .pi))
+                ctx.fill(Path(CGRect(origin: .zero, size: size)),
+                         with: .color(.black.opacity(level)))
+            }
+
             var y: CGFloat = 0
             while y < size.height {
                 // 与 shader 一致：animatedUV.y -= time * lineSpeed（向上滚动）
