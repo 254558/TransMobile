@@ -452,8 +452,10 @@ struct WordCard: View {
                 speak()
             } label: {
                 Text(result.word.isEmpty ? "—" : result.word)
-                    .font(PixelFont.english(32))
+                    // 英文词用 DOS VGA；中文词必须用中文字体，否则回退到苹方会被裁顶
+                    .font(isChineseWord ? PixelFont.font(32) : PixelFont.english(32))
                     .foregroundColor(.sgGreen)
+                    .fixedSize(horizontal: false, vertical: true)
                     .crtText()
             }
             .buttonStyle(.plain)
