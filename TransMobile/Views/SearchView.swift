@@ -20,6 +20,7 @@ struct EditorView: View {
     @State private var inputHeight: CGFloat = 34
     @State private var copiedToast = false
     @State private var confettiStart = Date()
+    @State private var lastCopyAt: Date = .distantPast
     @FocusState private var editorFocused: Bool
 
     /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
@@ -60,10 +61,20 @@ struct EditorView: View {
                 editorFocused = false
             }
             #if os(iOS)
-            // 下拉 = 复制英文（替代刷新）
+            .scrollBounceBehavior(.always, axes: .vertical)
+            // 下拉 = 复制英文（系统刷新位置 + 额外的手势兜底）
             .refreshable {
                 await pullToCopyWithFeedback()
             }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .onEnded { value in
+                        // 向下拖动超过 60pt 视为「下拉」
+                        if value.translation.height > 60 {
+                            Task { await pullToCopyWithFeedback() }
+                        }
+                    }
+            )
             #endif
 
             Spacer(minLength: 0)
@@ -205,6 +216,9 @@ struct EditorView: View {
 
     /// 在「刷新」手势的位置触发：复制英文
     private func pullToCopyWithFeedback() async {
+        let now = Date()
+        guard now.timeIntervalSince(lastCopyAt) > 0.45 else { return }
+        lastCopyAt = now
         guard let english = currentEnglish, !english.isEmpty else { return }
         await MainActor.run {
             #if os(iOS)
