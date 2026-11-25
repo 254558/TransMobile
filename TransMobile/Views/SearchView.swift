@@ -303,6 +303,7 @@ struct ScrambleText: View {
     @State private var glitched: Set<Int> = []
     @State private var waveRunning = false
     @State private var waveRad: Double = .infinity   // 当前波纹半径（infinity = 全部可见）
+    @State private var suffixWhiteBlink = false      // 波纹结束后 Copied 白红交替
     @State private var waveTask: Task<Void, Never>?
 
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -328,7 +329,8 @@ struct ScrambleText: View {
             if !visible {
                 piece.foregroundColor = .clear
             } else if i >= baseCount {
-                piece.foregroundColor = Color.sgRed      // 末尾 Copied 固定红色
+                // 末尾 Copied：平时红，闪烁阶段白红交替
+                piece.foregroundColor = suffixWhiteBlink ? Color.pxText : Color.sgRed
             } else {
                 piece.foregroundColor = waveRunning ? Color.pxPurple : color
             }
@@ -385,10 +387,21 @@ struct ScrambleText: View {
                 try? await Task.sleep(for: .milliseconds(Self.waveStepMs))
             }
             if !Task.isCancelled {
-                display = Array(text)
+                // 波纹扫完：保留 Copied，让它在末尾单独闪两下（白↔红）
+                display = base + Array(Self.copySuffix)
                 glitched = []
                 waveRunning = false
                 waveRad = .infinity
+
+                for k in 0..<5 {
+                    if Task.isCancelled { break }
+                    suffixWhiteBlink = (k % 2 == 0)
+                    try? await Task.sleep(for: .milliseconds(110))
+                }
+                if !Task.isCancelled {
+                    display = Array(text)
+                    suffixWhiteBlink = false
+                }
             }
         }
     }
