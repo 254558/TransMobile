@@ -89,6 +89,11 @@ struct EditorView: View {
                     }
             )
             #endif
+            #if os(macOS)
+            .modifier(MacPullDetector(threshold: Self.pullThreshold) {
+                Task { await pullToCopyWithFeedback() }
+            })
+            #endif
             .onChange(of: text) { oldValue, newValue in
                 handleLongPressDelete(oldValue, newValue)
                 scheduleSearch()
@@ -722,5 +727,32 @@ struct WordCard: View {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         return items.isEmpty ? [meaning] : items
+    }
+}
+
+/// macOS：检测「两指下拉」——滚动视图越过顶部回弹超过阈值时触发
+struct MacPullDetector: ViewModifier {
+    let threshold: CGFloat
+    let onPull: () -> Void
+
+    @State private var fired = false
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y
+            } action: { _, offset in
+                if offset < -threshold, !fired {
+                    fired = true
+                    onPull()
+                }
+                // 回到顶部附近后允许下次触发
+                if offset > -8 {
+                    fired = false
+                }
+            }
+        } else {
+            content
+        }
     }
 }
