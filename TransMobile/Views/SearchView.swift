@@ -19,6 +19,7 @@ struct EditorView: View {
     @State private var lastTranslation: TranslationResult?
     @State private var inputHeight: CGFloat = 34
     @State private var copiedToast = false
+    @State private var confettiStart = Date()
     @FocusState private var editorFocused: Bool
 
     /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
@@ -67,11 +68,16 @@ struct EditorView: View {
 
             Spacer(minLength: 0)
         }
+        .overlay {
+            if copiedToast {
+                ConfettiBurst(start: confettiStart)
+            }
+        }
         .overlay(alignment: .top) {
             if copiedToast {
                 Text("已复制英文")
                     .font(PixelFont.font(16))
-                    .foregroundColor(.sgGreen)
+                    .foregroundColor(.pxPurple)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(Color.black.opacity(0.85))
@@ -208,6 +214,7 @@ struct EditorView: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(english, forType: .string)
             #endif
+            confettiStart = Date()
             withAnimation { copiedToast = true }
         }
         try? await Task.sleep(for: .milliseconds(700))
