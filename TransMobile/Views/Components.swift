@@ -19,10 +19,6 @@ struct TVScanlines: View {
     var grilleAlpha: Double = 0.032
     var grillePeriod: CGFloat = 3
 
-    // 滚动刷新亮带
-    var bandIntensity: Double = 0.035
-    var bandCycle: Double = 8.0
-
     // 闪烁
     var flickerAmount: Double = 0.05
     var flickerHz: Double = 3.2
@@ -49,7 +45,6 @@ struct TVScanlines: View {
         Canvas { ctx, size in
             drawGrille(ctx, size)
             drawScanlines(ctx, size, t)
-            drawRollingBand(ctx, size, t)
         }
         // 闪烁：整层透明度轻微起伏（低频，不刺眼）
         .opacity(flicker
@@ -91,25 +86,6 @@ struct TVScanlines: View {
             }
             y += lineHeight
         }
-    }
-
-    /// 滚动刷新亮带：一条很淡的亮带自下而上扫过
-    private func drawRollingBand(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
-        guard bandIntensity > 0, size.height > 0 else { return }
-        let bandHeight = size.height * 0.32
-        let progress = (t / bandCycle).truncatingRemainder(dividingBy: 1)
-        let y = size.height - progress * (size.height + bandHeight)
-
-        let gradient = Gradient(stops: [
-            .init(color: .clear, location: 0),
-            .init(color: .white.opacity(bandIntensity), location: 0.5),
-            .init(color: .clear, location: 1)
-        ])
-        let rect = CGRect(x: 0, y: y, width: size.width, height: bandHeight)
-        ctx.fill(Path(rect),
-                 with: .linearGradient(gradient,
-                                       startPoint: CGPoint(x: 0, y: rect.minY),
-                                       endPoint: CGPoint(x: 0, y: rect.maxY)))
     }
 
     private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
