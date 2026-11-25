@@ -201,7 +201,7 @@ struct TerminalInput: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticSpellingCorrectionEnabled = false
-        textView.textContainerInset = NSSize(width: 0, height: 2)
+        textView.textContainerInset = NSSize(width: 0, height: 6)
         textView.font = font(size: fontSize)
         textView.textColor = textColor
         textView.blockCursorColor = cursorColor
@@ -214,7 +214,7 @@ struct TerminalInput: NSViewRepresentable {
         textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
 
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 4
+        paragraph.lineSpacing = 6
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = [
             .font: font(size: fontSize),
@@ -330,7 +330,7 @@ struct TerminalTextInput: UIViewRepresentable {
         tv.tintColor = .clear             // 系统光标隐藏，改由自绘
         tv.font = UIFont(name: PixelFont.postScriptName, size: fontSize)
             ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        tv.textContainerInset = .zero
+        tv.textContainerInset = UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
         tv.textContainer.lineFragmentPadding = 0
         tv.isScrollEnabled = false
         tv.autocorrectionType = .no
