@@ -13,9 +13,9 @@ struct TVScanlines: View {
     var lineHeight: CGFloat = 1     // 单条线高度（PDF 导出加粗更明显）
     private let speed = 0.8         // lineSpeed
 
-    // 闪烁（夸张档，用来观察效果）：整屏压黑程度的低频起伏
-    var flickerAmount: Double = 0.45
-    var flickerHz: Double = 8.0
+    // 闪烁：整屏压黑程度的轻微起伏（6% 幅度、5Hz，只有一点呼吸感）
+    var flickerAmount: Double = 0.055
+    var flickerHz: Double = 5.0
 
     private var minIntensity: Double {
         0.8 + (0.1 - 0.8) * intensity  // 0.38
