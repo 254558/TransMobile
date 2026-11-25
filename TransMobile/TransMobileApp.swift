@@ -30,7 +30,6 @@ struct RootView: View {
     @State private var inputText = ""
     @Environment(\.scenePhase) private var scenePhase
 
-
     var body: some View {
         ZStack {
             Color.pxBg.ignoresSafeArea()
@@ -42,9 +41,9 @@ struct RootView: View {
                 .padding(.top, 12)
             #endif
 
+            // 玻璃层：竖栅格 + 扫描线 + 闪烁 + 像素暗角
             TVScanlines()
             CRTVignette()
-            CRTBarrelMask()
         }
         .frame(minWidth: 420, idealWidth: 560, minHeight: 480, idealHeight: 760)
         .onChange(of: scenePhase) { _, newPhase in
