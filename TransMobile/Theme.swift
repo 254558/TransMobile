@@ -32,7 +32,7 @@ enum PixelFont {
     /// 中文/混排用：缝合像素（12px 网格）
     static let postScriptName = "Fusion-Pixel-12px-Mono-zh-Hans-Regular"
     /// 纯英文用：IBM VGA 8x16（PxPlus 版，CC BY-SA 4.0）
-    static let englishPostScriptName = "GeistPixel-Circle"
+    static let englishPostScriptName = "PxPlus_IBM_VGA_8x16"
 
     /// App 启动时调用一次
     static func register() {
@@ -42,10 +42,10 @@ enum PixelFont {
         }
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
 
-        if let geist = Bundle.main.url(forResource: "GeistPixelCircle", withExtension: "ttf") {
-            CTFontManagerRegisterFontsForURL(geist as CFURL, .process, nil)
+        if let vga = Bundle.main.url(forResource: "PxPlus_IBM_VGA_8x16", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(vga as CFURL, .process, nil)
         } else {
-            NSLog("PixelFont: 找不到 Geist Pixel 英文字体")
+            NSLog("PixelFont: 找不到 VGA 英文字体")
         }
     }
 

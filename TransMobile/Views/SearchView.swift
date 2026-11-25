@@ -122,10 +122,7 @@ struct EditorView: View {
         case .idle:
             EmptyView()
         case .loading(let kind):
-            VStack(alignment: .leading, spacing: 6) {
-                LoadingDots(text: kind == .word ? "查询中" : "翻译中")
-                WalkingRobot()
-            }
+            LoadingDots(text: kind == .word ? "查询中" : "翻译中")
         case .word(let result):
             WordCard(result: result)
         case .translation(let result):
