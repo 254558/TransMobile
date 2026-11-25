@@ -41,9 +41,8 @@ struct RootView: View {
                 .padding(.top, 12)   // 隐藏标题栏后给红绿灯留一点呼吸
             #endif
 
-            // 老电视：扫描线 + 暗角（覆盖全界面，不挡交互）
-            TVScanlines()
-            CRTVignette()
+            // CRT 显像管玻璃：扫描线 + 荫罩栅格 + 暗角 + 轻微闪烁
+            CRTGlass()
         }
         .frame(minWidth: 420, idealWidth: 560, minHeight: 480, idealHeight: 760)
         .onChange(of: scenePhase) { _, newPhase in
