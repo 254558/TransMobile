@@ -473,7 +473,7 @@ struct WordCard: View {
                 } label: {
                     Text(result.phonetic)
                         .font(PixelFont.font(18))
-                        .foregroundColor(.sgGreen)
+                        .foregroundColor(.pxSky)
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 6)
