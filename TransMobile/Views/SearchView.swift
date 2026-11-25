@@ -39,43 +39,40 @@ struct EditorView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // 输入区（随内容长高）
-            #if os(macOS)
-            TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: inputHeight)
-            #else
-            TerminalTextInput(text: $text, fontSize: 26)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            #endif
+        // 输入与结果放进同一个滚动视图：下拉时整页一起移动
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                #if os(macOS)
+                TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: inputHeight)
+                #else
+                TerminalTextInput(text: $text, fontSize: 26)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                #endif
 
-            // 结果区（与输入之间留一段自然空行；点空白处收起键盘）
-            ScrollView {
                 phaseView
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 18)
+                    .contentShape(Rectangle())
+                    .onTapGesture { editorFocused = false }
             }
-            .scrollIndicators(.hidden)
-            .frame(maxHeight: .infinity)
-            .padding(.top, 18)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                editorFocused = false
-            }
-            #if os(iOS)
-            // 下拉 = 复制英文（只用手势，不要系统的刷新转圈）
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 12)
-                    .onEnded { value in
-                        // 向下拖动超过 60pt 视为「下拉」
-                        if value.translation.height > 60 {
-                            Task { await pullToCopyWithFeedback() }
-                        }
-                    }
-            )
-            #endif
-
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        #if os(iOS)
+        .scrollBounceBehavior(.always, axes: .vertical)
+        // 下拉 = 复制英文（只用手势，不用系统刷新）
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12)
+                .onEnded { value in
+                    if value.translation.height > 60 {
+                        Task { await pullToCopyWithFeedback() }
+                    }
+                }
+        )
+        #endif
         .overlay {
             if copiedToast {
                 ConfettiBurst(start: confettiStart)
