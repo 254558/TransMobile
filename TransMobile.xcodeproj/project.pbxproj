@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C177A3689BF5C7AC3FD039FF /* Assets.xcassets */; };
+		2A3366FB6BC976380C30ED13 /* PxPlus_IBM_VGA_8x16.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 05E9EEF5C33DB63362E29AAA /* PxPlus_IBM_VGA_8x16.ttf */; };
 		2C72BFC50936808E411BD353 /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
 		3AB9AA18B030E653E2B6ED29 /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */; };
 		44CDC412F790B27A09C398A4 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
@@ -24,9 +25,12 @@
 		935A9BD5ED07DEE493FA84F3 /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */; };
 		93F89714660664930A5A431F /* DictionaryResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DA24D5C8B7E4E74538CF4B /* DictionaryResult.swift */; };
 		A3024D69291CF35466F6300E /* TranslationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 414CC75AF602F15160FD4043 /* TranslationResult.swift */; };
+		A940FC316DE48F320A7BDBA9 /* PxPlus_IBM_VGA_8x16.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 05E9EEF5C33DB63362E29AAA /* PxPlus_IBM_VGA_8x16.ttf */; };
 		B0CF64014A0DCA1EBFC57965 /* DictionaryResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DA24D5C8B7E4E74538CF4B /* DictionaryResult.swift */; };
 		BAF14150B254E986FF7594F2 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
+		BC3A22068CE4D1C2A1462F14 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */ = {isa = PBXBuildFile; fileRef = C6F60494B2BA17D7BA37C2DB /* LICENSE-PxPlus_IBM_VGA_8x16.txt */; };
 		BFB7C5FE4F2FA616F0FF618E /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73806FE83DE8D5DD5C3517C3 /* SearchView.swift */; };
+		CDF84F166A712D3F420C9BD8 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */ = {isa = PBXBuildFile; fileRef = C6F60494B2BA17D7BA37C2DB /* LICENSE-PxPlus_IBM_VGA_8x16.txt */; };
 		D7CC3B71FB5962682C656D95 /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
 		DD6E7E2A1A8F9FDC4EF7CA8B /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
 		DDEBE25B622CAB6C15395E05 /* LanguageDetect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9E03A559480D3177776B25 /* LanguageDetect.swift */; };
@@ -36,6 +40,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		05E9EEF5C33DB63362E29AAA /* PxPlus_IBM_VGA_8x16.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = PxPlus_IBM_VGA_8x16.ttf; sourceTree = "<group>"; };
 		0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransMobileApp.swift; sourceTree = "<group>"; };
 		402B2014217D9E2998BC3E0B /* TransMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TransMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		414CC75AF602F15160FD4043 /* TranslationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationResult.swift; sourceTree = "<group>"; };
@@ -47,6 +52,7 @@
 		A4DA24D5C8B7E4E74538CF4B /* DictionaryResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryResult.swift; sourceTree = "<group>"; };
 		B4645C090A82F6CC7003E66B /* DeepSeekService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSeekService.swift; sourceTree = "<group>"; };
 		C177A3689BF5C7AC3FD039FF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C6F60494B2BA17D7BA37C2DB /* LICENSE-PxPlus_IBM_VGA_8x16.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LICENSE-PxPlus_IBM_VGA_8x16.txt"; sourceTree = "<group>"; };
 		D21078D138113D58DE5127A1 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		E2E1D272039DE21213541197 /* TransMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TransMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFA29AA95EFF422624532F95 /* TerminalInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalInput.swift; sourceTree = "<group>"; };
@@ -67,6 +73,8 @@
 			isa = PBXGroup;
 			children = (
 				F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */,
+				C6F60494B2BA17D7BA37C2DB /* LICENSE-PxPlus_IBM_VGA_8x16.txt */,
+				05E9EEF5C33DB63362E29AAA /* PxPlus_IBM_VGA_8x16.ttf */,
 			);
 			path = Fonts;
 			sourceTree = "<group>";
@@ -207,6 +215,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				4BC097D9C87BB0C884C262B4 /* Assets.xcassets in Resources */,
+				BC3A22068CE4D1C2A1462F14 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */,
+				2A3366FB6BC976380C30ED13 /* PxPlus_IBM_VGA_8x16.ttf in Resources */,
 				3AB9AA18B030E653E2B6ED29 /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -216,6 +226,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */,
+				CDF84F166A712D3F420C9BD8 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */,
+				A940FC316DE48F320A7BDBA9 /* PxPlus_IBM_VGA_8x16.ttf in Resources */,
 				64598775C6F7F51057022EAB /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

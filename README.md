@@ -15,6 +15,7 @@ iPhone 上的极简翻译 + 查词工具：黑底白字、点阵字体、老电�
 
 - SwiftUI + AppKit 无关，iOS 17+
 - 点阵中文字体：[缝合像素 Fusion Pixel](https://github.com/TakWolf/fusion-pixel-font)（OFL 协议）
+- 英文显示字体：[The Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) 的 `PxPlus IBM VGA 8x16`（作者 VileR，**CC BY-SA 4.0**，许可证见 `Fonts/LICENSE-PxPlus_IBM_VGA_8x16.txt`）
 - API：DeepSeek `deepseek-chat`（翻译 / 查词两个提示词见 `Services/DeepSeekService.swift`）
 - 老电视效果：Canvas 扫描线 + 像素暗角 + 红绿色差（纯 SwiftUI 实现）
 - 工程由 [xcodegen](https://github.com/yonaskolb/XcodeGen) 生成（`project.yml`）

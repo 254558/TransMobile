@@ -231,14 +231,22 @@ struct ResultCard: View {
 
 struct ScrambleText: View {
     let text: String
-    var fontSize: CGFloat = 26
+    var fontSize: CGFloat = 32
     var color: Color = .pxText
+    var useEnglishFont: Bool = true
     var onWordTap: ((String) -> Void)? = nil
 
     @State private var display: [Character] = []
     @State private var scrambleTask: Task<Void, Never>?
 
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+    private var fontName: String {
+        useEnglishFont ? PixelFont.englishPostScriptName : PixelFont.postScriptName
+    }
+    private var font: Font {
+        useEnglishFont ? PixelFont.english(fontSize) : PixelFont.font(fontSize)
+    }
 
     // 洗牌模式（ShuffleCode，修改文字用）
     private static let shuffleMaxSteps = 12
@@ -251,11 +259,12 @@ struct ScrambleText: View {
 
     var body: some View {
         Text(String(display))
-            .font(PixelFont.font(fontSize))
+            .font(font)
             .foregroundColor(color)
             .lineSpacing(8)
             .crtText()
-            .tappableText(String(display), fontSize: fontSize, lineSpacing: 8) { word in
+            .tappableText(String(display), fontSize: fontSize, lineSpacing: 8,
+                          fontName: fontName) { word in
                 onWordTap?(word)
             }
             .onChange(of: text) { _, newValue in scramble(to: newValue) }
@@ -364,6 +373,7 @@ private struct TappableText: ViewModifier {
     let text: String
     let fontSize: CGFloat
     let lineSpacing: CGFloat
+    var fontName: String = PixelFont.postScriptName
     let onWordTap: (String) -> Void
 
     @State private var measuredWidth: CGFloat = 0
@@ -379,19 +389,21 @@ private struct TappableText: ViewModifier {
             .contentShape(Rectangle())
             .onTapGesture { location in
                 guard let word = Self.hitWord(in: text, at: location, width: measuredWidth,
-                                              fontSize: fontSize, lineSpacing: lineSpacing) else { return }
+                                              fontSize: fontSize, lineSpacing: lineSpacing,
+                                              fontName: fontName) else { return }
                 onWordTap(word)
             }
     }
 
     /// 把点击位置换算成字符，截取所在单词（自动去掉首尾标点）
     static func hitWord(in text: String, at point: CGPoint, width: CGFloat,
-                        fontSize: CGFloat, lineSpacing: CGFloat) -> String? {
+                        fontSize: CGFloat, lineSpacing: CGFloat,
+                        fontName: String = PixelFont.postScriptName) -> String? {
         guard !text.isEmpty, width > 0 else { return nil }
         #if os(iOS)
-        let font = UIFont(name: PixelFont.postScriptName, size: fontSize) ?? .systemFont(ofSize: fontSize)
+        let font = UIFont(name: fontName, size: fontSize) ?? .systemFont(ofSize: fontSize)
         #else
-        let font = NSFont(name: PixelFont.postScriptName, size: fontSize) ?? .systemFont(ofSize: fontSize)
+        let font = NSFont(name: fontName, size: fontSize) ?? .systemFont(ofSize: fontSize)
         #endif
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
@@ -419,9 +431,10 @@ private struct TappableText: ViewModifier {
 
 private extension View {
     func tappableText(_ text: String, fontSize: CGFloat, lineSpacing: CGFloat = 0,
+                      fontName: String = PixelFont.postScriptName,
                       onWordTap: @escaping (String) -> Void) -> some View {
         modifier(TappableText(text: text, fontSize: fontSize, lineSpacing: lineSpacing,
-                              onWordTap: onWordTap))
+                              fontName: fontName, onWordTap: onWordTap))
     }
 }
 
@@ -439,7 +452,7 @@ struct WordCard: View {
                 speak()
             } label: {
                 Text(result.word.isEmpty ? "—" : result.word)
-                    .font(PixelFont.font(26))
+                    .font(PixelFont.english(32))
                     .foregroundColor(.sgGreen)
                     .crtText()
             }
@@ -450,7 +463,7 @@ struct WordCard: View {
                     speak()
                 } label: {
                     Text(result.phonetic)
-                        .font(PixelFont.font(18))
+                        .font(PixelFont.english(16))
                         .foregroundColor(.pxSky)
                 }
                 .buttonStyle(.plain)
@@ -475,11 +488,12 @@ struct WordCard: View {
             if !result.example.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(result.example)
-                        .font(PixelFont.font(22))
+                        .font(PixelFont.english(32))
                         .foregroundColor(.pxText)
                         .lineSpacing(6)
                         .crtText()
-                        .tappableText(result.example, fontSize: 22, lineSpacing: 6) { word in
+                        .tappableText(result.example, fontSize: 32, lineSpacing: 6,
+                                      fontName: PixelFont.englishPostScriptName) { word in
                             appendLookup(word)
                         }
                     if !result.exampleTranslation.isEmpty {
