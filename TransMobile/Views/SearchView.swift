@@ -18,8 +18,6 @@ struct EditorView: View {
     @State private var deleteEventTimes: [Date] = []
     @State private var lastTranslation: TranslationResult?
     @State private var inputHeight: CGFloat = 34
-    @State private var copiedToast = false
-    @State private var confettiStart = Date()
     @State private var lastCopyAt: Date = .distantPast
     @State private var pullDistance: CGFloat = 0
     @State private var waveTrigger = 0
@@ -88,11 +86,6 @@ struct EditorView: View {
                     }
             )
             #endif
-            .overlay {
-                if copiedToast {
-                    ConfettiBurst(start: confettiStart)
-                }
-            }
             .onChange(of: text) { oldValue, newValue in
                 handleLongPressDelete(oldValue, newValue)
                 scheduleSearch()
@@ -227,13 +220,7 @@ struct EditorView: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(english, forType: .string)
             #endif
-            confettiStart = Date()
             waveTrigger += 1        // 译文跑一遍字符波纹
-            withAnimation { copiedToast = true }
-        }
-        try? await Task.sleep(for: .milliseconds(700))
-        await MainActor.run {
-            withAnimation { copiedToast = false }
         }
     }
 }
