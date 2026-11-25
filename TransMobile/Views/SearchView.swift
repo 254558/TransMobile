@@ -22,6 +22,8 @@ struct EditorView: View {
     @State private var toastText = "已复制英文"
     @State private var confettiStart = Date()
     @State private var lastCopyAt: Date = .distantPast
+    @State private var pullDistance: CGFloat = 0
+    @State private var didCopyThisPull = false
     @FocusState private var editorFocused: Bool
 
     /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
@@ -65,11 +67,19 @@ struct EditorView: View {
         .scrollBounceBehavior(.always, axes: .vertical)
         // 下拉 = 复制英文（只用手势，不用系统刷新）
         .simultaneousGesture(
-            DragGesture(minimumDistance: 12)
-                .onEnded { value in
-                    if value.translation.height > 60 {
+            DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    let d = max(0, value.translation.height)
+                    pullDistance = min(d, 140)
+                    // 拉到阈值就立刻复制并提示，不需要松手
+                    if d > 60 && !didCopyThisPull {
+                        didCopyThisPull = true
                         Task { await pullToCopyWithFeedback() }
                     }
+                }
+                .onEnded { _ in
+                    pullDistance = 0
+                    didCopyThisPull = false
                 }
         )
         #endif
@@ -86,7 +96,8 @@ struct EditorView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(Color.black.opacity(0.85))
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .padding(.top, max(8, pullDistance * 0.45))
+                    .transition(.opacity)
             }
         }
         .onChange(of: text) { oldValue, newValue in
