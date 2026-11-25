@@ -13,10 +13,6 @@ struct TVScanlines: View {
     var lineHeight: CGFloat = 1     // 单条线高度（PDF 导出加粗更明显）
     private let speed = 0.8         // lineSpeed
 
-    // 竖向栅格（夸张档，用来观察效果）
-    var grilleAlpha: Double = 0.42
-    var grillePeriod: CGFloat = 3
-
     private var minIntensity: Double {
         0.8 + (0.1 - 0.8) * intensity  // 0.38
     }
@@ -37,24 +33,6 @@ struct TVScanlines: View {
 
     private func canvas(at t: Double) -> some View {
         Canvas { ctx, size in
-            // 竖向 RGB 栅格（夸张版）
-            if grilleAlpha > 0 {
-                let colors: [(Color, Double)] = [
-                    (Color(red: 1, green: 0, blue: 0), grilleAlpha),
-                    (Color(red: 0, green: 1, blue: 0), grilleAlpha * 0.7),
-                    (Color(red: 0, green: 0, blue: 1), grilleAlpha)
-                ]
-                var x: CGFloat = 0
-                var i = 0
-                while x < size.width {
-                    let (color, alpha) = colors[i % 3]
-                    ctx.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)),
-                             with: .color(color.opacity(alpha)))
-                    x += grillePeriod
-                    i += 1
-                }
-            }
-
             var y: CGFloat = 0
             while y < size.height {
                 // 与 shader 一致：animatedUV.y -= time * lineSpeed（向上滚动）
