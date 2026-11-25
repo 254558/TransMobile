@@ -245,6 +245,7 @@ struct ResultCard: View {
                 if showCopied {
                     KbdChip(text: "Copied")
                         .fixedSize()
+                        .scaleEffect(showCopied ? 1 : 0.7, anchor: .leading)
                         .transition(.opacity)
                 }
             }
@@ -258,9 +259,19 @@ struct ResultCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: waveTrigger) { _, newValue in
             guard newValue > 0 else { return }
-            withAnimation { showCopied = true }
+            // 波纹从中间向外扩散，扩散到最后一个字符时才让 Copied 浮现
+            let chars = Array(result.translation)
+            let center = chars.count / 2
+            let maxDist = Double(max(center, chars.count - 1 - center))
+            let appearAt = (maxDist > 0
+                            ? (0.3 * maxDist / (maxDist + 5)) * 1.6
+                            : 0)
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(1600))
+                try? await Task.sleep(for: .milliseconds(Int(appearAt * 1000)))
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
+                    showCopied = true
+                }
+                try? await Task.sleep(for: .milliseconds(1400))
                 withAnimation { showCopied = false }
             }
         }
