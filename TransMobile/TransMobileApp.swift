@@ -38,8 +38,8 @@ struct RootView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             #if os(iOS)
-                .padding(.horizontal, 4)   // 手机上再多留一点边距
-                .padding(.vertical, 6)
+                .padding(.horizontal, 12)  // 手机上左右总计 28pt
+                .padding(.vertical, 8)     // 上下总计 20pt
             #else
                 .padding(.top, 12)
             #endif
