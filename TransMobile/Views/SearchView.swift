@@ -42,9 +42,8 @@ struct EditorView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: inputHeight)
             #else
-            TerminalTextInput(text: $text, height: $inputHeight, fontSize: 26)
+            TerminalTextInput(text: $text, fontSize: 26)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: inputHeight)
             #endif
 
             // 结果区（与输入之间留一段自然空行；点空白处收起键盘）

@@ -302,25 +302,25 @@ struct TerminalInput: NSViewRepresentable {
 
 #if os(iOS)
 
-/// 布局变化时回调，用来重算高度与光标位置
+/// 布局变化时回调，用来更新光标位置
 final class CursorTextView: UITextView {
     var onLayout: (() -> Void)?
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // 文本容器宽度跟随视图宽度，保证自动换行
         textContainer.widthTracksTextView = true
-        textContainer.size = CGSize(width: bounds.width, height: .greatestFiniteMagnitude)
         onLayout?()
     }
 }
 
 /// iOS 版终端输入框：UITextView + 隐藏系统光标 + 自绘光标
-/// （末尾星形图标，文本中间红色细线，与 macOS 版一致）
+/// 高度交给 SwiftUI 的 sizeThatFits 计算（自动换行 + 自动长高）
 struct TerminalTextInput: UIViewRepresentable {
     @Binding var text: String
-    @Binding var height: CGFloat
     var fontSize: CGFloat = 26
+
+    private let minHeight: CGFloat = 34
+    private let maxHeight: CGFloat = 260
 
     func makeUIView(context: Context) -> CursorTextView {
         let tv = CursorTextView()
@@ -336,52 +336,61 @@ struct TerminalTextInput: UIViewRepresentable {
         tv.autocorrectionType = .no
         tv.autocapitalizationType = .none
         tv.spellCheckingType = .no
+        // 不要用内容宽度去撑大父视图
+        tv.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        tv.setContentHuggingPriority(.defaultLow, for: .horizontal)
         tv.text = text
         tv.onLayout = { [weak tv] in
             guard let tv else { return }
-            context.coordinator.handleLayout(tv)
+            context.coordinator.updateCursor(tv)
         }
-        context.coordinator.attach(to: tv)
+        context.coordinator.attach(to: tv, fontSize: fontSize)
         return tv
     }
 
     func updateUIView(_ tv: CursorTextView, context: Context) {
         if tv.text != text {
             tv.text = text
+            context.coordinator.resetBlink()
         }
         if tv.font?.pointSize != fontSize {
             tv.font = UIFont(name: PixelFont.postScriptName, size: fontSize)
                 ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+            context.coordinator.updateCursor(tv)
         }
-        context.coordinator.updateHeight(tv, binding: $height)
+    }
+
+    /// 关键：由 SwiftUI 按可用宽度测量高度 → 自动换行 + 自动长高
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CursorTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0 else { return nil }
+        let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        let h = min(max(fitting.height, minHeight), maxHeight)
+        return CGSize(width: width, height: h)
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text, height: $height, fontSize: fontSize)
+        Coordinator(text: $text)
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
         private var textBinding: Binding<String>
-        private var heightBinding: Binding<CGFloat>
-        private var fontSize: CGFloat
-
         private let starView = UIImageView()
         private let lineView = UIView()
-        private weak var textView: UITextView?
+        private weak var textView: CursorTextView?
         private var blinkTimer: Timer?
         private var cursorOn = true
+        private var fontSize: CGFloat = 26
 
         private let green = UIColor(red: 0x66 / 255.0, green: 0xFF / 255.0, blue: 0x88 / 255.0, alpha: 1)
         private let red = UIColor(red: 1.0, green: 0x2B / 255.0, blue: 0x2B / 255.0, alpha: 1)
 
-        init(text: Binding<String>, height: Binding<CGFloat>, fontSize: CGFloat) {
+        init(text: Binding<String>) {
             self.textBinding = text
-            self.heightBinding = height
-            self.fontSize = fontSize
         }
 
-        func attach(to tv: UITextView) {
-            textView = tv
+        func attach(to tv: CursorTextView, fontSize: CGFloat) {
+            self.textView = tv
+            self.fontSize = fontSize
 
             starView.image = UIImage(named: "cursor_icon")?.withRenderingMode(.alwaysTemplate)
             starView.tintColor = green
@@ -394,38 +403,21 @@ struct TerminalTextInput: UIViewRepresentable {
             tv.addSubview(lineView)
 
             startBlinking()
-            DispatchQueue.main.async { self.updateCursor() }
+            DispatchQueue.main.async { self.updateCursor(tv) }
         }
 
         func textViewDidChange(_ tv: UITextView) {
             textBinding.wrappedValue = tv.text
             resetBlink()
-            updateHeight(tv, binding: heightBinding)
         }
 
         func textViewDidChangeSelection(_ tv: UITextView) {
             resetBlink()
         }
 
-        /// 布局变化：重算高度 + 光标位置
-        func handleLayout(_ tv: UITextView) {
-            updateHeight(tv, binding: heightBinding)
-            updateCursor()
-        }
-
-        func updateHeight(_ tv: UITextView, binding: Binding<CGFloat>) {
-            let width = tv.bounds.width
-            guard width > 0 else { return }
-            let fitting = tv.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-            let h = min(max(fitting.height, 34), 260)
-            if abs(binding.wrappedValue - h) > 0.5 {
-                DispatchQueue.main.async { binding.wrappedValue = h }
-            }
-        }
-
-        private func resetBlink() {
+        func resetBlink() {
             cursorOn = true
-            updateCursor()
+            if let tv = textView { updateCursor(tv) }
             startBlinking()
         }
 
@@ -434,7 +426,7 @@ struct TerminalTextInput: UIViewRepresentable {
             blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in
                 guard let self else { return }
                 self.cursorOn.toggle()
-                self.updateCursor()
+                if let tv = self.textView { self.updateCursor(tv) }
             }
         }
 
@@ -447,9 +439,9 @@ struct TerminalTextInput: UIViewRepresentable {
             blinkTimer?.invalidate()
         }
 
-        /// 计算插入点位置，摆放星形或红色细线
-        private func updateCursor() {
-            guard let tv = textView, let range = tv.selectedTextRange else { return }
+        /// 末尾用星形图标，文本中间用红色细线
+        func updateCursor(_ tv: UITextView) {
+            guard let range = tv.selectedTextRange else { return }
             let caret = tv.caretRect(for: range.start)
             let nsLen = (tv.text as NSString).length
             let atEnd = (tv.selectedRange.location >= nsLen)
