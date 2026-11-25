@@ -316,10 +316,16 @@ struct ScrambleText: View {
     /// 逐字符着色：波纹扫过的字变紫
     private var attributedDisplay: AttributedString {
         var out = AttributedString()
+        let baseCount = text.count
         for (i, ch) in display.enumerated() {
             var piece = AttributedString(String(ch))
             piece.font = font
-            piece.foregroundColor = waveRunning ? Color.pxPurple : color
+            if i >= baseCount {
+                // 波纹追加的 Copied：固定红色
+                piece.foregroundColor = Color.sgRed
+            } else {
+                piece.foregroundColor = waveRunning ? Color.pxPurple : color
+            }
             out += piece
         }
         return out
@@ -334,10 +340,14 @@ struct ScrambleText: View {
     private static let waveBuf: Double = 5
     private static let waveStepMs: UInt64 = 40      // 25fps
 
+    /// 复制指示：追加在译文末尾，跟着波纹一起扩散
+    private static let copySuffix = " Copied"
+
     private func runWave() {
         waveTask?.cancel()
-        let chars = Array(text)
-        guard !chars.isEmpty else { return }
+        let base = Array(text)
+        let chars = base + Array(Self.copySuffix)
+        guard !base.isEmpty else { return }
         let center = chars.count / 2
         let maxDist = Double(max(center, chars.count - 1 - center))
         let steps = Int(Self.waveDuration / (Double(Self.waveStepMs) / 1000))
