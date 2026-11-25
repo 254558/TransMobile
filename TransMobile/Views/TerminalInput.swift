@@ -33,9 +33,12 @@ final class BlockCursorTextView: NSTextView {
     private func setupCursor() {
         wantsLayer = true
         if cursorView.superview == nil {
+            let config = NSImage.SymbolConfiguration(pointSize: 0, weight: .regular)
+            _ = config
             cursorView.image = NSImage(named: "cursor_icon")
-            cursorView.imageScaling = .scaleProportionallyUpOrDown
-            cursorView.contentTintColor = blockCursorColor
+            cursorView.imageScaling = .scaleAxesIndependently
+            cursorView.contentTintColor = blockCursorColor.withAlphaComponent(1)
+            cursorView.alphaValue = 1
             addSubview(cursorView)
         }
         // 系统光标透明：任何路径都不再画线
@@ -118,9 +121,9 @@ final class BlockCursorTextView: NSTextView {
             }
         }
         // 图标做成正方形，边长略小于行高，垂直居中对齐行
-        let side = max(rect.height * 1.18, 12)
-        // 图标中心对准插入点后再右移一点，避免视觉上偏左
-        cursorView.frame = NSRect(x: rect.minX - (side - width) / 2 + 6,
+        let side = max(rect.height * 1.0, 12)
+        // 光标整体落在插入点右侧，与文字留出空隙
+        cursorView.frame = NSRect(x: rect.minX + 5,
                                   y: rect.midY - side / 2,
                                   width: side, height: side)
         cursorView.isHidden = !cursorOn
