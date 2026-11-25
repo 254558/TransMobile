@@ -21,6 +21,7 @@ struct EditorView: View {
     @State private var lastCopyAt: Date = .distantPast
     @State private var pullDistance: CGFloat = 0
     @State private var waveTrigger = 0
+    @State private var showCopiedChip = false
     @State private var didCopyThisPull = false
     @FocusState private var editorFocused: Bool
 
@@ -86,6 +87,14 @@ struct EditorView: View {
                     }
             )
             #endif
+            .overlay(alignment: .top) {
+                if showCopiedChip {
+                    KbdChip(text: "Copied")
+                        .padding(.top, max(6, pullDistance * 0.45))
+                        .scaleEffect(showCopiedChip ? 1 : 0.75)
+                        .transition(.opacity)
+                }
+            }
             .onChange(of: text) { oldValue, newValue in
                 handleLongPressDelete(oldValue, newValue)
                 scheduleSearch()
@@ -221,6 +230,20 @@ struct EditorView: View {
             NSPasteboard.general.setString(english, forType: .string)
             #endif
             waveTrigger += 1        // 译文跑一遍字符波纹
+
+            // 波纹扩散到最后一个字符时，顶部弹出 Copied 键帽
+            let chars = Array(english)
+            let center = chars.count / 2
+            let maxDist = Double(max(center, chars.count - 1 - center))
+            let appearAt = maxDist > 0 ? (0.3 * maxDist / (maxDist + 5)) * 1.6 : 0
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(Int(appearAt * 1000)))
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
+                    showCopiedChip = true
+                }
+                try? await Task.sleep(for: .milliseconds(1500))
+                withAnimation { showCopiedChip = false }
+            }
         }
     }
 }
@@ -232,24 +255,13 @@ struct ResultCard: View {
     var waveTrigger: Int = 0
 
     @State private var lookups: [LookupEntry] = []
-    @State private var showCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
-            // 译文 + 末尾的 Copied 键帽（同一行，按最后一行基线对齐）
-            HStack(alignment: .lastTextBaseline, spacing: 8) {
-                ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
-                    appendLookup(word)
-                })
-                if showCopied {
-                    KbdChip(text: "Copied")
-                        .fixedSize()
-                        .scaleEffect(showCopied ? 1 : 0.7, anchor: .leading)
-                        .transition(.opacity)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
+                appendLookup(word)
+            })
             // 点过的单词逐个追加（缩进像 markdown 定义列表）
             ForEach(lookups) { entry in
                 lookupSection(entry)
@@ -257,24 +269,6 @@ struct ResultCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: waveTrigger) { _, newValue in
-            guard newValue > 0 else { return }
-            // 波纹从中间向外扩散，扩散到最后一个字符时才让 Copied 浮现
-            let chars = Array(result.translation)
-            let center = chars.count / 2
-            let maxDist = Double(max(center, chars.count - 1 - center))
-            let appearAt = (maxDist > 0
-                            ? (0.3 * maxDist / (maxDist + 5)) * 1.6
-                            : 0)
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(Int(appearAt * 1000)))
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
-                    showCopied = true
-                }
-                try? await Task.sleep(for: .milliseconds(1400))
-                withAnimation { showCopied = false }
-            }
-        }
         .onChange(of: result.translation) { _, _ in
             // 翻译变了，旧的单词解释作废
             lookups.removeAll()
