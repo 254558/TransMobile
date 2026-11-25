@@ -456,10 +456,10 @@ struct WordCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 单词单独一行（鱿鱼红）
+            // 单词单独一行（白色，与译文一致）
             Text(result.word.isEmpty ? "—" : result.word)
                 .font(PixelFont.font(26))
-                .foregroundColor(.sgRed)
+                .foregroundColor(.pxText)
                 .crtText()
             // 音标一行（鱿鱼绿，点击发音）
             if !result.phonetic.isEmpty {
