@@ -237,14 +237,18 @@ struct ResultCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
-            ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
-                appendLookup(word)
-            })
-            if showCopied {
-                KbdChip(text: "Copied")
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+            // 译文 + 末尾的 Copied 键帽（同一行，按最后一行基线对齐）
+            HStack(alignment: .lastTextBaseline, spacing: 8) {
+                ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
+                    appendLookup(word)
+                })
+                if showCopied {
+                    KbdChip(text: "Copied")
+                        .fixedSize()
+                        .transition(.opacity)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             // 点过的单词逐个追加（缩进像 markdown 定义列表）
             ForEach(lookups) { entry in
                 lookupSection(entry)

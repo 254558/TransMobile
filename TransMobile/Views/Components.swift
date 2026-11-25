@@ -224,8 +224,14 @@ struct KbdChip: View {
             .foregroundColor(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Color.white.opacity(0.06))
-            .overlay(Rectangle().strokeBorder(color.opacity(0.75), lineWidth: 2))
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.white.opacity(0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(color.opacity(0.8), lineWidth: 2)
+            )
             .shadow(color: color.opacity(0.35), radius: 0, x: 2, y: 2)
     }
 }
