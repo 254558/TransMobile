@@ -22,6 +22,7 @@ struct EditorView: View {
     @State private var confettiStart = Date()
     @State private var lastCopyAt: Date = .distantPast
     @State private var pullDistance: CGFloat = 0
+    @State private var waveTrigger = 0
     @State private var didCopyThisPull = false
     @FocusState private var editorFocused: Bool
 
@@ -123,7 +124,7 @@ struct EditorView: View {
         case .word(let result):
             WordCard(result: result)
         case .translation(let result):
-            ResultCard(result: result)
+            ResultCard(result: result, waveTrigger: waveTrigger)
         }
     }
 
@@ -221,6 +222,7 @@ struct EditorView: View {
             NSPasteboard.general.setString(english, forType: .string)
             #endif
             confettiStart = Date()
+            waveTrigger += 1        // 译文跑一遍字符波纹
             withAnimation { copiedToast = true }
         }
         try? await Task.sleep(for: .milliseconds(700))
@@ -234,13 +236,14 @@ struct EditorView: View {
 
 struct ResultCard: View {
     let result: TranslationResult
+    var waveTrigger: Int = 0
 
     @State private var lookups: [LookupEntry] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
-            ScrambleText(text: result.translation, onWordTap: { word in
+            ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
                 appendLookup(word)
             })
             // 点过的单词逐个追加（缩进像 markdown 定义列表）
@@ -295,10 +298,14 @@ struct ScrambleText: View {
     var fontSize: CGFloat = 32
     var color: Color = .pxText
     var useEnglishFont: Bool = true
+    /// 每次 +1 触发一次字符波纹（下拉复制时用）
+    var waveTrigger: Int = 0
     var onWordTap: ((String) -> Void)? = nil
 
     @State private var display: [Character] = []
     @State private var scrambleTask: Task<Void, Never>?
+    @State private var glitched: Set<Int> = []
+    @State private var waveTask: Task<Void, Never>?
 
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
@@ -307,6 +314,65 @@ struct ScrambleText: View {
     }
     private var font: Font {
         useEnglishFont ? PixelFont.english(fontSize) : PixelFont.font(fontSize)
+    }
+
+    /// 逐字符着色：波纹扫过的字变紫
+    private var attributedDisplay: AttributedString {
+        var out = AttributedString()
+        for (i, ch) in display.enumerated() {
+            var piece = AttributedString(String(ch))
+            piece.font = font
+            piece.foregroundColor = glitched.contains(i) ? Color.pxPurple : color
+            out += piece
+        }
+        return out
+    }
+
+    // MARK: - 字符波纹（移植 ascii-glitch-vue 的 useASCIIShift）
+
+    private static let wavePool = Array(".,·-─~+:;=*π┐┌┘┴┬╗╔╝╚╬╠╣╩╦║░▒▓█▄▀▌▐■!?&#$@0123456789*")
+    private static let waveDuration: Double = 0.6
+    private static let waveSpread: Double = 0.3
+    private static let waveThresh: Double = 3
+    private static let waveBuf: Double = 5
+    private static let waveStepMs: UInt64 = 40      // 25fps
+
+    private func runWave() {
+        waveTask?.cancel()
+        let chars = Array(text)
+        guard !chars.isEmpty else { return }
+        let center = chars.count / 2
+        let maxDist = Double(max(center, chars.count - 1 - center))
+        let steps = Int(Self.waveDuration / (Double(Self.waveStepMs) / 1000))
+
+        waveTask = Task { @MainActor in
+            for step in 0...steps {
+                if Task.isCancelled { break }
+                let age = Double(step) * Double(Self.waveStepMs) / 1000
+                let prog = min(age / Self.waveDuration, 1)
+                let rad = prog * (maxDist + Self.waveBuf) / Self.waveSpread
+
+                var next = chars
+                var nextGlitch: Set<Int> = []
+                for (i, ch) in chars.enumerated() {
+                    if ch == " " { continue }
+                    let dist = abs(Double(i) - Double(center))
+                    guard dist <= rad else { continue }
+                    let intens = max(0, rad - dist)
+                    guard intens <= Self.waveThresh, intens > 0 else { continue }
+                    let idx = (Int(dist) * 3 + step) % Self.wavePool.count
+                    next[i] = Self.wavePool[idx]
+                    nextGlitch.insert(i)
+                }
+                display = next
+                glitched = nextGlitch
+                try? await Task.sleep(for: .milliseconds(Self.waveStepMs))
+            }
+            if !Task.isCancelled {
+                display = Array(text)
+                glitched = []
+            }
+        }
     }
 
     // 洗牌模式（ShuffleCode，修改文字用）
@@ -319,9 +385,7 @@ struct ScrambleText: View {
     private static let cascadeDuration = 2
 
     var body: some View {
-        Text(String(display))
-            .font(font)
-            .foregroundColor(color)
+        Text(attributedDisplay)
             .lineSpacing(8)
             .crtText()
             .tappableText(String(display), fontSize: fontSize, lineSpacing: 8,
@@ -329,6 +393,7 @@ struct ScrambleText: View {
                 onWordTap?(word)
             }
             .onChange(of: text) { _, newValue in scramble(to: newValue) }
+            .onChange(of: waveTrigger) { _, _ in runWave() }
             .onAppear {
                 if display.isEmpty {
                     display = Array(text)
