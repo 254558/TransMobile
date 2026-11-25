@@ -211,3 +211,52 @@ struct PixelIcon: View {
             .frame(width: size, height: size)
     }
 }
+
+// MARK: - 弧面管（明显版）
+// 用「沿圆角轮廓向内逐渐变暗的多层描边」模拟显像管鼓起的边缘：
+// 直线边缘窄、四角宽，视觉上就是玻璃曲面；再补一道外缘高光当玻璃反光。
+
+struct CRTCurve: View {
+    var cornerRadius: CGFloat = 44     // 屏幕圆角（越大越像球面）
+    var layers: Int = 30               // 暗带层数
+    var thickness: CGFloat = 2.4       // 每层线宽
+    var darkness: Double = 0.62        // 最外层暗度
+    var rimLight: Double = 0.16        // 玻璃边缘反光强度
+
+    var body: some View {
+        GeometryReader { geo in
+            Canvas { ctx, size in
+                drawCurveBand(ctx, size)
+                drawRim(ctx, size)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// 沿圆角矩形轮廓由外向内叠加暗描边，形成曲面暗带
+    private func drawCurveBand(_ ctx: GraphicsContext, _ size: CGSize) {
+        guard layers > 0, size.width > 0, size.height > 0 else { return }
+        for i in 0..<layers {
+            let progress = CGFloat(i) / CGFloat(max(layers - 1, 1))
+            let inset = CGFloat(i) * thickness * 0.9
+            let rect = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
+            guard rect.width > 4, rect.height > 4 else { break }
+            let radius = max(6, cornerRadius - inset * 0.85)
+            let path = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+            // 越靠外越暗，向内快速衰减
+            let alpha = darkness * pow(1 - Double(progress), 2.2)
+            if alpha > 0.004 {
+                ctx.stroke(path, with: .color(.black.opacity(alpha)), lineWidth: thickness)
+            }
+        }
+    }
+
+    /// 外缘高光：玻璃反光
+    private func drawRim(_ ctx: GraphicsContext, _ size: CGSize) {
+        guard rimLight > 0 else { return }
+        let rect = CGRect(origin: .zero, size: size).insetBy(dx: 0.75, dy: 0.75)
+        let path = Path(roundedRect: rect, cornerRadius: cornerRadius, style: .continuous)
+        ctx.stroke(path, with: .color(.white.opacity(rimLight)), lineWidth: 1.5)
+    }
+}
+
