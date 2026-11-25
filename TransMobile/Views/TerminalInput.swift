@@ -119,7 +119,8 @@ final class BlockCursorTextView: NSTextView {
         }
         // 图标做成正方形，边长略小于行高，垂直居中对齐行
         let side = max(rect.height * 1.18, 12)
-        cursorView.frame = NSRect(x: rect.minX - (side - width) / 2,
+        // 图标中心对准插入点后再右移一点，避免视觉上偏左
+        cursorView.frame = NSRect(x: rect.minX - (side - width) / 2 + 6,
                                   y: rect.midY - side / 2,
                                   width: side, height: side)
         cursorView.isHidden = !cursorOn
