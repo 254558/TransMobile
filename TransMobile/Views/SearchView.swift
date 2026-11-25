@@ -36,30 +36,16 @@ struct EditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 终端提示符 + 输入区（随内容长高）
-            HStack(alignment: .top, spacing: 8) {
-                Text(">")
-                    .font(PixelFont.font(26))
-                    .foregroundColor(.sgGreen)
-
-                #if os(macOS)
-                TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: inputHeight)
-                    .overlay(alignment: .topLeading) {
-                        if text.isEmpty {
-                            Text("输入单词或句子")
-                                .font(PixelFont.font(26))
-                                .foregroundColor(.pxText.opacity(0.18))
-                                .allowsHitTesting(false)
-                        }
-                    }
-                #else
-                TerminalTextInput(text: $text, height: $inputHeight, fontSize: 26)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: inputHeight)
-                #endif
-            }
+            // 输入区（随内容长高）
+            #if os(macOS)
+            TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: inputHeight)
+            #else
+            TerminalTextInput(text: $text, height: $inputHeight, fontSize: 26)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: inputHeight)
+            #endif
 
             // 结果区（与输入之间留一段自然空行；点空白处收起键盘）
             ScrollView {
