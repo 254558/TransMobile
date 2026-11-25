@@ -502,7 +502,7 @@ struct WordCard: View {
                     if !result.exampleTranslation.isEmpty {
                         Text(result.exampleTranslation)
                             .font(PixelFont.font(18))
-                            .foregroundColor(.pxSky)
+                            .foregroundColor(.pxInk2)
                             .lineSpacing(5)
                             .tappableText(result.exampleTranslation, fontSize: 18, lineSpacing: 5) { word in
                                 appendLookup(word)

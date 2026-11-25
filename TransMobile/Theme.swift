@@ -8,7 +8,7 @@ extension Color {
     static let pxBg = Color.black
     static let pxText = Color.white
     static let pxCursor = Color(hex: 0x66FF88)  // 光标绿
-    static let pxInk2 = Color(hex: 0x4A5B8C)    // 次要蓝灰
+    static let pxInk2 = Color(hex: 0x808080)    // 次要灰
     static let pxCyan = Color(hex: 0x1E7FE0)    // 蓝（标签/强调）
     static let lcdText = Color(hex: 0x9BBC0F)
     static let sgGreen = Color(hex: 0x66FF88)   // 鱿鱼绿（音标/圆点/引用）

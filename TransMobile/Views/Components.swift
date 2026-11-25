@@ -104,20 +104,10 @@ struct CRTTextEffect: ViewModifier {
             content
         } else {
             ZStack {
-                // 磷光辉光：背后模糊副本
+                // 仅保留磷光辉光（柔光），去掉彩色描边，避免每个字都带红绿边
                 content
                     .blur(radius: glowRadius)
                     .opacity(glowOpacity)
-                // 色差：红副本左移、绿副本右移（鱿鱼红绿），screen 混合
-                content
-                    .foregroundColor(.red)
-                    .offset(x: -shift)
-                    .blendMode(.screen)
-                content
-                    .foregroundColor(.sgGreen)
-                    .offset(x: shift)
-                    .blendMode(.screen)
-                // 原字
                 content
             }
         }
@@ -167,7 +157,7 @@ struct DirectionChip: View {
             Text(langName(target))
         }
         .font(PixelFont.font(14))
-        .foregroundColor(.pxCyan)
+        .foregroundColor(.sgGreen)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
     }
