@@ -73,18 +73,25 @@ final class BlockCursorTextView: NSTextView {
     /// 计算插入点在视图内的位置，摆放方块
     func updateCursorFrame() {
         guard let window else { return }
+        let width = charWidth()
         let length = (string as NSString).length
         let caret = min(selectedRange().location, length)
         // 有选区时显示在选区起点
         let screenRect = firstRect(forCharacterRange: NSRange(location: caret, length: 0),
                                    actualRange: nil)
-        guard !screenRect.isEmpty else {
-            cursorView.isHidden = true
-            return
+        var local = NSRect.zero
+        if !screenRect.isEmpty {
+            let windowRect = window.convertFromScreen(screenRect)
+            local = convert(windowRect, from: nil)
         }
-        let windowRect = window.convertFromScreen(screenRect)
-        let local = convert(windowRect, from: nil)
-        let width = charWidth()
+        // 空文本或拿不到位置时，用首行行高兜底
+        if local.height <= 0 {
+            let f = font ?? .monospacedSystemFont(ofSize: 18, weight: .regular)
+            let lineH = f.ascender - f.descender + f.leading
+            local = NSRect(x: textContainerInset.width,
+                           y: textContainerInset.height,
+                           width: width, height: lineH)
+        }
         cursorView.frame = NSRect(x: local.minX, y: local.minY,
                                   width: width, height: local.height)
         cursorView.isHidden = !cursorOn
