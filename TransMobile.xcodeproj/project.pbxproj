@@ -7,10 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		004626A4BD9DFE18D1971229 /* CRTGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = D39C94038AEF2906BD3112ED /* CRTGlass.swift */; };
 		1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C177A3689BF5C7AC3FD039FF /* Assets.xcassets */; };
 		2C72BFC50936808E411BD353 /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
-		38803F40FE10AA1DB1D00DF9 /* CRTGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = D39C94038AEF2906BD3112ED /* CRTGlass.swift */; };
 		3AB9AA18B030E653E2B6ED29 /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */; };
 		44CDC412F790B27A09C398A4 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
 		4A8BF12B4A5E1095843ED49A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D21078D138113D58DE5127A1 /* Theme.swift */; };
@@ -50,7 +48,6 @@
 		B4645C090A82F6CC7003E66B /* DeepSeekService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSeekService.swift; sourceTree = "<group>"; };
 		C177A3689BF5C7AC3FD039FF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D21078D138113D58DE5127A1 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
-		D39C94038AEF2906BD3112ED /* CRTGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRTGlass.swift; sourceTree = "<group>"; };
 		E2E1D272039DE21213541197 /* TransMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TransMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFA29AA95EFF422624532F95 /* TerminalInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalInput.swift; sourceTree = "<group>"; };
 		F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "fusion-pixel-12px-monospaced-zh_hans.ttf"; sourceTree = "<group>"; };
@@ -86,7 +83,6 @@
 			isa = PBXGroup;
 			children = (
 				4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */,
-				D39C94038AEF2906BD3112ED /* CRTGlass.swift */,
 				73806FE83DE8D5DD5C3517C3 /* SearchView.swift */,
 				EFA29AA95EFF422624532F95 /* TerminalInput.swift */,
 			);
@@ -232,7 +228,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				BAF14150B254E986FF7594F2 /* AppConfig.swift in Sources */,
-				38803F40FE10AA1DB1D00DF9 /* CRTGlass.swift in Sources */,
 				4EF32F673D96671AF05E6BA6 /* Components.swift in Sources */,
 				2C72BFC50936808E411BD353 /* DeepSeekService.swift in Sources */,
 				B0CF64014A0DCA1EBFC57965 /* DictionaryResult.swift in Sources */,
@@ -251,7 +246,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				44CDC412F790B27A09C398A4 /* AppConfig.swift in Sources */,
-				004626A4BD9DFE18D1971229 /* CRTGlass.swift in Sources */,
 				7447D236FADA0F8F231B2DCE /* Components.swift in Sources */,
 				DD6E7E2A1A8F9FDC4EF7CA8B /* DeepSeekService.swift in Sources */,
 				93F89714660664930A5A431F /* DictionaryResult.swift in Sources */,
