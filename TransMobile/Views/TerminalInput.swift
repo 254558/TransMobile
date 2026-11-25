@@ -70,30 +70,38 @@ final class BlockCursorTextView: NSTextView {
         updateCursorFrame()
     }
 
-    /// 计算插入点在视图内的位置，摆放方块
+    /// 计算插入点在视图内的位置，摆放方块（按排版结果定位，随字数/换行移动）
     func updateCursorFrame() {
-        guard let window else { return }
+        guard let layout = layoutManager, let container = textContainer else { return }
+        layout.ensureLayout(for: container)
+
+        let nsLen = (string as NSString).length
+        let caret = min(selectedRange().location, nsLen)
         let width = charWidth()
-        let length = (string as NSString).length
-        let caret = min(selectedRange().location, length)
-        // 有选区时显示在选区起点
-        let screenRect = firstRect(forCharacterRange: NSRange(location: caret, length: 0),
-                                   actualRange: nil)
-        var local = NSRect.zero
-        if !screenRect.isEmpty {
-            let windowRect = window.convertFromScreen(screenRect)
-            local = convert(windowRect, from: nil)
-        }
-        // 空文本或拿不到位置时，用首行行高兜底
-        if local.height <= 0 {
-            let f = font ?? .monospacedSystemFont(ofSize: 18, weight: .regular)
+        let f = font ?? .monospacedSystemFont(ofSize: 18, weight: .regular)
+
+        var rect: NSRect
+        if nsLen == 0 || layout.numberOfGlyphs == 0 {
+            // 空文本：首行位置
             let lineH = f.ascender - f.descender + f.leading
-            local = NSRect(x: textContainerInset.width,
-                           y: textContainerInset.height,
-                           width: width, height: lineH)
+            rect = NSRect(x: textContainerInset.width,
+                          y: textContainerInset.height,
+                          width: width, height: lineH)
+        } else {
+            // 用前一个字符的右边（或首字符的左边）确定插入点 x，行片段确定 y
+            let charIndex = caret > 0 ? caret - 1 : 0
+            let safeChar = min(charIndex, nsLen - 1)
+            let glyphIndex = layout.glyphIndexForCharacter(at: safeChar)
+            let glyphRect = layout.boundingRect(forGlyphRange: NSRange(location: glyphIndex, length: 1),
+                                                in: container)
+            let lineRect = layout.lineFragmentRect(forGlyphAt: glyphIndex, effectiveRange: nil)
+            let x = caret > 0 ? glyphRect.maxX : glyphRect.minX
+            rect = NSRect(x: x + textContainerInset.width,
+                          y: lineRect.minY + textContainerInset.height,
+                          width: width,
+                          height: lineRect.height)
         }
-        cursorView.frame = NSRect(x: local.minX, y: local.minY,
-                                  width: width, height: local.height)
+        cursorView.frame = rect
         cursorView.isHidden = !cursorOn
     }
 
