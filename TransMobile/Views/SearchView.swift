@@ -493,7 +493,7 @@ struct WordCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(result.example)
                         .font(PixelFont.font(22))
-                        .foregroundColor(.pxSky)
+                        .foregroundColor(.pxText)
                         .lineSpacing(6)
                         .crtText()
                         .tappableText(result.example, fontSize: 22, lineSpacing: 6) { word in
@@ -502,7 +502,7 @@ struct WordCard: View {
                     if !result.exampleTranslation.isEmpty {
                         Text(result.exampleTranslation)
                             .font(PixelFont.font(18))
-                            .foregroundColor(.pxInk2)
+                            .foregroundColor(.pxSky)
                             .lineSpacing(5)
                             .tappableText(result.exampleTranslation, fontSize: 18, lineSpacing: 5) { word in
                                 appendLookup(word)
