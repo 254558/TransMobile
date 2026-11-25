@@ -328,7 +328,7 @@ struct ScrambleText: View {
             if !visible {
                 piece.foregroundColor = .clear
             } else if i >= baseCount {
-                piece.foregroundColor = Color.sgRed      // 末尾 Copied：红色
+                piece.foregroundColor = Color.pxAmber    // 末尾 Copied：琥珀金
             } else {
                 piece.foregroundColor = waveRunning ? Color.pxPurple : color
             }

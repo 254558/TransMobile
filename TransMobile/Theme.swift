@@ -14,7 +14,8 @@ extension Color {
     static let sgGreen = Color(hex: 0x66FF88)   // 鱿鱼绿（音标/圆点/引用）
     static let sgRed = Color(hex: 0xFF2B2B)     // 鱿鱼红
     static let pxSky = Color(hex: 0x9CDCFE)      // 浅蓝（例句）
-    static let pxPurple = Color(hex: 0xD8B4FE)   // 亮紫（提示/彩花）
+    static let pxPurple = Color(hex: 0xD8B4FE)   // 亮紫（波纹/已复制状态）
+    static let pxAmber = Color(hex: 0xFFC107)    // 琥珀金（Copied 标记）
 
     init(hex: UInt32) {
         self.init(
