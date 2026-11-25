@@ -42,58 +42,64 @@ struct EditorView: View {
 
     var body: some View {
         // 输入与结果放进同一个滚动视图：下拉时整页一起移动
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                #if os(macOS)
-                TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: inputHeight)
-                #else
-                TerminalTextInput(text: $text, fontSize: 26)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                #endif
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    #if os(macOS)
+                    TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: inputHeight)
+                    #else
+                    TerminalTextInput(text: $text, fontSize: 26)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    #endif
 
-                phaseView
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 18)
-                    .contentShape(Rectangle())
-                    .onTapGesture { editorFocused = false }
+                    phaseView
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 18)
+                        .contentShape(Rectangle())
+                        .onTapGesture { editorFocused = false }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id("top")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        #if os(iOS)
-        .scrollBounceBehavior(.always, axes: .vertical)
-        // 下拉 = 复制英文（只用手势，不用系统刷新）
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 8)
-                .onChanged { value in
-                    let d = max(0, value.translation.height)
-                    pullDistance = min(d, 140)
-                    // 拉到阈值就立刻复制并提示，不需要松手
-                    if d > 60 && !didCopyThisPull {
-                        didCopyThisPull = true
-                        Task { await pullToCopyWithFeedback() }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            #if os(iOS)
+            .scrollBounceBehavior(.always, axes: .vertical)
+            // 下拉 = 复制英文（只用手势，不用系统刷新）
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        let d = max(0, value.translation.height)
+                        pullDistance = min(d, 140)
+                        // 拉到阈值就立刻复制，并让页面自己弹回去
+                        if d > 60 && !didCopyThisPull {
+                            didCopyThisPull = true
+                            Task { await pullToCopyWithFeedback() }
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
+                                proxy.scrollTo("top", anchor: .top)
+                            }
+                        }
                     }
+                    .onEnded { _ in
+                        pullDistance = 0
+                        didCopyThisPull = false
+                    }
+            )
+            #endif
+            .overlay {
+                if copiedToast {
+                    ConfettiBurst(start: confettiStart)
                 }
-                .onEnded { _ in
-                    pullDistance = 0
-                    didCopyThisPull = false
-                }
-        )
-        #endif
-        .overlay {
-            if copiedToast {
-                ConfettiBurst(start: confettiStart)
             }
-        }
-        .onChange(of: text) { oldValue, newValue in
-            handleLongPressDelete(oldValue, newValue)
-            scheduleSearch()
-        }
-        .onAppear {
-            editorFocused = true  // 点进来就有光标闪烁
+            .onChange(of: text) { oldValue, newValue in
+                handleLongPressDelete(oldValue, newValue)
+                scheduleSearch()
+            }
+            .onAppear {
+                editorFocused = true  // 点进来就有光标闪烁
+            }
         }
     }
 
@@ -331,9 +337,9 @@ struct ScrambleText: View {
     // MARK: - 字符波纹（移植 ascii-glitch-vue 的 useASCIIShift）
 
     private static let wavePool = Array(".,·-─~+:;=*π┐┌┘┴┬╗╔╝╚╬╠╣╩╦║░▒▓█▄▀▌▐■!?&#$@0123456789*")
-    private static let waveDuration: Double = 0.6
+    private static let waveDuration: Double = 1.6
     private static let waveSpread: Double = 0.3
-    private static let waveThresh: Double = 3
+    private static let waveThresh: Double = 5
     private static let waveBuf: Double = 5
     private static let waveStepMs: UInt64 = 40      // 25fps
 
