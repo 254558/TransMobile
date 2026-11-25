@@ -37,7 +37,10 @@ struct RootView: View {
             EditorView(text: $inputText)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-            #if os(macOS)
+            #if os(iOS)
+                .padding(.horizontal, 4)   // 手机上再多留一点边距
+                .padding(.vertical, 6)
+            #else
                 .padding(.top, 12)
             #endif
 
