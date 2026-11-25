@@ -298,6 +298,7 @@ struct ScrambleText: View {
     @State private var display: [Character] = []
     @State private var scrambleTask: Task<Void, Never>?
     @State private var glitched: Set<Int> = []
+    @State private var waveRunning = false
     @State private var waveTask: Task<Void, Never>?
 
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -315,7 +316,7 @@ struct ScrambleText: View {
         for (i, ch) in display.enumerated() {
             var piece = AttributedString(String(ch))
             piece.font = font
-            piece.foregroundColor = glitched.contains(i) ? Color.pxPurple : color
+            piece.foregroundColor = waveRunning ? Color.pxPurple : color
             out += piece
         }
         return out
@@ -339,6 +340,7 @@ struct ScrambleText: View {
         let steps = Int(Self.waveDuration / (Double(Self.waveStepMs) / 1000))
 
         waveTask = Task { @MainActor in
+            waveRunning = true
             for step in 0...steps {
                 if Task.isCancelled { break }
                 let age = Double(step) * Double(Self.waveStepMs) / 1000
@@ -364,6 +366,7 @@ struct ScrambleText: View {
             if !Task.isCancelled {
                 display = Array(text)
                 glitched = []
+                waveRunning = false
             }
         }
     }
