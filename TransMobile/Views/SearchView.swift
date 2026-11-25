@@ -19,7 +19,6 @@ struct EditorView: View {
     @State private var lastTranslation: TranslationResult?
     @State private var inputHeight: CGFloat = 34
     @State private var copiedToast = false
-    @State private var toastText = "已复制英文"
     @State private var confettiStart = Date()
     @State private var lastCopyAt: Date = .distantPast
     @State private var pullDistance: CGFloat = 0
@@ -86,18 +85,6 @@ struct EditorView: View {
         .overlay {
             if copiedToast {
                 ConfettiBurst(start: confettiStart)
-            }
-        }
-        .overlay(alignment: .top) {
-            if copiedToast {
-                Text(toastText)
-                    .font(PixelFont.font(16))
-                    .foregroundColor(.pxPurple)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.black.opacity(0.85))
-                    .padding(.top, max(8, pullDistance * 0.45))
-                    .transition(.opacity)
             }
         }
         .onChange(of: text) { oldValue, newValue in
@@ -224,16 +211,7 @@ struct EditorView: View {
         let now = Date()
         guard now.timeIntervalSince(lastCopyAt) > 0.45 else { return }
         lastCopyAt = now
-        guard let english = currentEnglish, !english.isEmpty else {
-            // 没有结果时也给反馈，便于确认手势是否生效
-            await MainActor.run {
-                toastText = "还没有可复制的英文"
-                withAnimation { copiedToast = true }
-            }
-            try? await Task.sleep(for: .milliseconds(900))
-            await MainActor.run { withAnimation { copiedToast = false } }
-            return
-        }
+        guard let english = currentEnglish, !english.isEmpty else { return }
         await MainActor.run {
             #if os(iOS)
             UIPasteboard.general.string = english
@@ -242,7 +220,6 @@ struct EditorView: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(english, forType: .string)
             #endif
-            toastText = "已复制英文"
             confettiStart = Date()
             withAnimation { copiedToast = true }
         }
