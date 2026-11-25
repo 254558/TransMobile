@@ -211,3 +211,28 @@ struct PixelIcon: View {
             .frame(width: size, height: size)
     }
 }
+
+// MARK: - 走动的小机器人（翻译中显示）
+
+struct WalkingRobot: View {
+    var height: CGFloat = 44
+
+    @State private var walk = false
+
+    var body: some View {
+        GeometryReader { geo in
+            Image("robot_front")
+                .resizable()
+                .interpolation(.none)
+                .aspectRatio(contentMode: .fit)
+                .frame(height: height)
+                .offset(x: walk ? geo.size.width - height * 1.34 : -height * 0.2,
+                        y: 0)
+                .animation(.linear(duration: 2.2).repeatForever(autoreverses: false), value: walk)
+                .onAppear { walk = true }
+        }
+        .frame(height: height)
+        .allowsHitTesting(false)
+    }
+}
+
