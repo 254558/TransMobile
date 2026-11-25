@@ -21,7 +21,6 @@ struct EditorView: View {
     @State private var lastCopyAt: Date = .distantPast
     @State private var pullDistance: CGFloat = 0
     @State private var waveTrigger = 0
-    @State private var showCopiedChip = false
     @State private var didCopyThisPull = false
     @FocusState private var editorFocused: Bool
 
@@ -90,14 +89,6 @@ struct EditorView: View {
                     }
             )
             #endif
-            .overlay(alignment: .top) {
-                if showCopiedChip {
-                    KbdChip(text: "Copied")
-                        .padding(.top, max(6, pullDistance * 0.45))
-                        .scaleEffect(showCopiedChip ? 1 : 0.75)
-                        .transition(.opacity)
-                }
-            }
             .onChange(of: text) { oldValue, newValue in
                 handleLongPressDelete(oldValue, newValue)
                 scheduleSearch()
@@ -233,20 +224,6 @@ struct EditorView: View {
             NSPasteboard.general.setString(english, forType: .string)
             #endif
             waveTrigger += 1        // 译文跑一遍字符波纹
-
-            // 波纹扩散到最后一个字符时，顶部弹出 Copied 键帽
-            let chars = Array(english)
-            let center = chars.count / 2
-            let maxDist = Double(max(center, chars.count - 1 - center))
-            let appearAt = maxDist > 0 ? (0.3 * maxDist / (maxDist + 5)) * 1.6 : 0
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(Int(appearAt * 1000)))
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
-                    showCopiedChip = true
-                }
-                try? await Task.sleep(for: .milliseconds(1500))
-                withAnimation { showCopiedChip = false }
-            }
         }
     }
 }
