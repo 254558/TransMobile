@@ -11,41 +11,88 @@ import UIKit
 
 #if os(macOS)
 
-/// 方块光标：覆盖在插入点位置，终端那种实心块（自管闪烁）
+/// 方块光标：用独立子视图绘制（系统光标设为透明），彻底避免系统在组字等路径画的细线
 final class BlockCursorTextView: NSTextView {
     var blockCursorColor: NSColor = NSColor(srgbRed: 0x66 / 255.0, green: 0xFF / 255.0, blue: 0x88 / 255.0, alpha: 1)
 
+    private let cursorView = NSView()
     private var blinkTimer: Timer?
     private var cursorOn = true
-    private var lastCursorRect: NSRect = .zero
 
-    override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
-        // 忽略系统 flag，用自管相位
-        guard cursorOn else { return }
-        lastCursorRect = rect
-        // 宽度 = 一个字符宽（不压住后面的字），半透明让字符透出来
-        let width = max(rect.width, 9)
-        let blockRect = NSRect(x: rect.minX, y: rect.minY, width: width, height: rect.height)
-        blockCursorColor.withAlphaComponent(0.5).setFill()
-        blockRect.fill()
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else {
+            stopBlinking()
+            return
+        }
+        setupCursor()
+        startBlinking()
+        updateCursorFrame()
+    }
+
+    private func setupCursor() {
+        wantsLayer = true
+        cursorView.wantsLayer = true
+        cursorView.layer?.backgroundColor = blockCursorColor.withAlphaComponent(0.55).cgColor
+        if cursorView.superview == nil {
+            addSubview(cursorView)
+        }
+        // 系统光标透明：任何路径都不再画线
+        insertionPointColor = .clear
     }
 
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
-        if ok { startBlinking() }
+        if ok {
+            resetBlink()
+        }
         return ok
     }
 
     override func resignFirstResponder() -> Bool {
         stopBlinking()
+        cursorView.isHidden = true
         return super.resignFirstResponder()
     }
 
     /// 刚输入完：光标立刻亮起并重新计时
     func resetBlink() {
         cursorOn = true
+        cursorView.isHidden = false
+        updateCursorFrame()
         startBlinking()
-        setNeedsDisplay(bounds)
+    }
+
+    /// 选中变化（点击、方向键、输入法组字）时更新方块位置
+    func selectionChanged() {
+        cursorOn = true
+        cursorView.isHidden = false
+        updateCursorFrame()
+    }
+
+    /// 计算插入点在视图内的位置，摆放方块
+    func updateCursorFrame() {
+        guard let window else { return }
+        let length = (string as NSString).length
+        let caret = min(selectedRange().location, length)
+        // 有选区时显示在选区起点
+        let screenRect = firstRect(forCharacterRange: NSRange(location: caret, length: 0),
+                                   actualRange: nil)
+        guard !screenRect.isEmpty else {
+            cursorView.isHidden = true
+            return
+        }
+        let windowRect = window.convertFromScreen(screenRect)
+        let local = convert(windowRect, from: nil)
+        let width = charWidth()
+        cursorView.frame = NSRect(x: local.minX, y: local.minY,
+                                  width: width, height: local.height)
+        cursorView.isHidden = !cursorOn
+    }
+
+    private func charWidth() -> CGFloat {
+        let f = font ?? .monospacedSystemFont(ofSize: 18, weight: .regular)
+        return ("M" as NSString).size(withAttributes: [.font: f]).width
     }
 
     private func startBlinking() {
@@ -53,7 +100,7 @@ final class BlockCursorTextView: NSTextView {
         blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.cursorOn.toggle()
-            self.needsDisplay = true   // 整视图重绘，确保插入点跟着切换
+            self.updateCursorFrame()
         }
     }
 
@@ -168,6 +215,12 @@ struct TerminalInput: NSViewRepresentable {
             binding.wrappedValue = textView.string
             textView.resetBlink()
             recalculateHeight(textView, binding: heightBinding, minH: 34, maxH: 260)
+        }
+
+        /// 点击、方向键、输入法组字时更新方块光标位置
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let textView = notification.object as? BlockCursorTextView else { return }
+            textView.selectionChanged()
         }
 
         /// 按内容计算高度（自动长高）
