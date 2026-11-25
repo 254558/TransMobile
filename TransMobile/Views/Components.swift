@@ -111,22 +111,6 @@ struct CRTVignette: View {
         .allowsHitTesting(false)
     }
 
-    /// 缓慢、无规律的明暗值：在相邻两个随机点之间平滑插值（哈希噪声）
-    private func flickerLevel(_ t: Double) -> Double {
-        let x = t * flickerRate
-        let i = floor(x)
-        let f = x - i
-        let smooth = f * f * (3 - 2 * f)
-        let a = Self.hashNoise(i)
-        let b = Self.hashNoise(i + 1)
-        return (a + (b - a) * smooth) * flickerAmount
-    }
-
-    private static func hashNoise(_ n: Double) -> Double {
-        let v = sin(n * 12.9898) * 43758.5453
-        return v - floor(v)
-    }
-
     private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
         let t = min(1, max(0, (x - e0) / (e1 - e0)))
         return t * t * (3 - 2 * t)
