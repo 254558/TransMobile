@@ -493,7 +493,7 @@ struct WordCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(result.example)
                         .font(PixelFont.font(22))
-                        .foregroundColor(.pxText)
+                        .foregroundColor(.pxSky)
                         .lineSpacing(6)
                         .crtText()
                         .tappableText(result.example, fontSize: 22, lineSpacing: 6) { word in
