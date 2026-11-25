@@ -481,7 +481,6 @@ struct WordCard: View {
                             .font(PixelFont.font(22))
                             .foregroundColor(.pxText)
                             .lineSpacing(7)
-                            .textSelection(.enabled)
                             .crtText()
                             .tappableText(item, fontSize: 22, lineSpacing: 7) { word in
                                 appendLookup(word)
@@ -496,7 +495,6 @@ struct WordCard: View {
                         .font(PixelFont.font(22))
                         .foregroundColor(.pxText)
                         .lineSpacing(6)
-                        .textSelection(.enabled)
                         .crtText()
                         .tappableText(result.example, fontSize: 22, lineSpacing: 6) { word in
                             appendLookup(word)
@@ -506,7 +504,6 @@ struct WordCard: View {
                             .font(PixelFont.font(18))
                             .foregroundColor(.pxInk2)
                             .lineSpacing(5)
-                            .textSelection(.enabled)
                             .tappableText(result.exampleTranslation, fontSize: 18, lineSpacing: 5) { word in
                                 appendLookup(word)
                             }
