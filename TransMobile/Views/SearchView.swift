@@ -302,6 +302,7 @@ struct ScrambleText: View {
     @State private var scrambleTask: Task<Void, Never>?
     @State private var glitched: Set<Int> = []
     @State private var waveRunning = false
+    @State private var waveRad: Double = .infinity   // 当前波纹半径（infinity = 全部可见）
     @State private var waveTask: Task<Void, Never>?
 
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -317,12 +318,17 @@ struct ScrambleText: View {
     private var attributedDisplay: AttributedString {
         var out = AttributedString()
         let baseCount = text.count
+        let center = Double(display.count - 1) / 2
         for (i, ch) in display.enumerated() {
             var piece = AttributedString(String(ch))
             piece.font = font
-            if i >= baseCount {
-                // 波纹追加的 Copied：固定红色
-                piece.foregroundColor = Color.sgRed
+            // 波还没扫到的字符先隐藏，随波纹从中心「长出来」
+            let dist = abs(Double(i) - center)
+            let visible = (waveRad == .infinity) || dist <= waveRad
+            if !visible {
+                piece.foregroundColor = .clear
+            } else if i >= baseCount {
+                piece.foregroundColor = Color.sgRed      // 末尾 Copied 固定红色
             } else {
                 piece.foregroundColor = waveRunning ? Color.pxPurple : color
             }
@@ -354,6 +360,7 @@ struct ScrambleText: View {
 
         waveTask = Task { @MainActor in
             waveRunning = true
+            waveRad = 0
             for step in 0...steps {
                 if Task.isCancelled { break }
                 let age = Double(step) * Double(Self.waveStepMs) / 1000
@@ -374,12 +381,14 @@ struct ScrambleText: View {
                 }
                 display = next
                 glitched = nextGlitch
+                waveRad = rad
                 try? await Task.sleep(for: .milliseconds(Self.waveStepMs))
             }
             if !Task.isCancelled {
                 display = Array(text)
                 glitched = []
                 waveRunning = false
+                waveRad = .infinity
             }
         }
     }
