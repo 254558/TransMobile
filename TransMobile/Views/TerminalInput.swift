@@ -11,24 +11,60 @@ import UIKit
 
 #if os(macOS)
 
-/// 方块光标：覆盖在插入点位置，终端那种实心块
+/// 方块光标：覆盖在插入点位置，终端那种实心块（自管闪烁）
 final class BlockCursorTextView: NSTextView {
     var blockCursorColor: NSColor = NSColor(srgbRed: 0x66 / 255.0, green: 0xFF / 255.0, blue: 0x88 / 255.0, alpha: 1)
 
+    private var blinkTimer: Timer?
+    private var cursorOn = true
+    private var lastCursorRect: NSRect = .zero
+
     override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
-        guard flag else { return }
-        // 方块宽度取半个字符左右
-        let width = max(rect.width * 2.6, 9)
+        // 忽略系统 flag，用自管相位
+        guard cursorOn else { return }
+        lastCursorRect = rect
+        // 宽度 = 一个字符宽（不压住后面的字），半透明让字符透出来
+        let width = max(rect.width, 9)
         let blockRect = NSRect(x: rect.minX, y: rect.minY, width: width, height: rect.height)
-        blockCursorColor.withAlphaComponent(0.85).setFill()
+        blockCursorColor.withAlphaComponent(0.5).setFill()
         blockRect.fill()
     }
 
-    /// 让系统持续闪烁（不随输入停止而隐藏）
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
-        if ok { needsDisplay = true }
+        if ok { startBlinking() }
         return ok
+    }
+
+    override func resignFirstResponder() -> Bool {
+        stopBlinking()
+        return super.resignFirstResponder()
+    }
+
+    /// 刚输入完：光标立刻亮起并重新计时
+    func resetBlink() {
+        cursorOn = true
+        startBlinking()
+        setNeedsDisplay(bounds)
+    }
+
+    private func startBlinking() {
+        blinkTimer?.invalidate()
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.cursorOn.toggle()
+            self.needsDisplay = true   // 整视图重绘，确保插入点跟着切换
+        }
+    }
+
+    private func stopBlinking() {
+        blinkTimer?.invalidate()
+        blinkTimer = nil
+        cursorOn = true
+    }
+
+    deinit {
+        blinkTimer?.invalidate()
     }
 }
 
@@ -128,8 +164,9 @@ struct TerminalInput: NSViewRepresentable {
         }
 
         func textDidChange(_ notification: Notification) {
-            guard let textView = notification.object as? NSTextView else { return }
+            guard let textView = notification.object as? BlockCursorTextView else { return }
             binding.wrappedValue = textView.string
+            textView.resetBlink()
             recalculateHeight(textView, binding: heightBinding, minH: 34, maxH: 260)
         }
 
