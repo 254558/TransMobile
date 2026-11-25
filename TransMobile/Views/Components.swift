@@ -260,3 +260,66 @@ struct CRTCurve: View {
     }
 }
 
+// MARK: - 桶形边缘遮罩（弧面显像管的边界）
+// 不用圆角矩形（那是「圆角框」），而是超椭圆：四条边向外鼓出，
+// 越靠边缘越黑 → 视觉上像一块凸起的玻璃前面板。
+
+struct CRTBarrelMask: View {
+    var power: Double = 3.2        // 超椭圆指数（越大越接近矩形；3~4 是明显鼓边）
+    var feather: Int = 26          // 边缘羽化层数
+    var darkness: Double = 0.85    // 最外层压黑程度
+
+    var body: some View {
+        Canvas { ctx, size in
+            guard size.width > 10, size.height > 10 else { return }
+            let insetX = size.width * 0.06      // 左右留白（鼓边裁切量）
+            let insetY = size.height * 0.045
+            let a = (size.width / 2) - insetX
+            let b = (size.height / 2) - insetY
+            let cx = size.width / 2
+            let cy = size.height / 2
+
+            // 由外向内画多层超椭圆描边，形成从黑到透明的羽化边
+            for i in 0..<feather {
+                let t = Double(i) / Double(max(feather - 1, 1))
+                let scale = 1.0 + (1.0 - t) * 0.16    // 外层超出画面
+                let path = superellipse(cx: cx, cy: cy, a: a * scale, b: b * scale, power: power)
+                let alpha = darkness * pow(1.0 - t, 2.0)
+                if alpha > 0.004 {
+                    ctx.stroke(path, with: .color(.black.opacity(alpha)), lineWidth: 3)
+                }
+            }
+            // 超椭圆之外彻底压黑（even-odd 填充，只涂外部）
+            let outer = superellipse(cx: cx, cy: cy, a: a * 1.12, b: b * 1.12, power: power)
+            ctx.fill(outsideOf(outer, size: size),
+                     with: .color(.black),
+                     style: FillStyle(eoFill: true))
+        }
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+
+    /// 超椭圆路径：|x/a|^n + |y/b|^n = 1，n>2 时四条边向外鼓
+    private func superellipse(cx: CGFloat, cy: CGFloat, a: CGFloat, b: CGFloat, power: Double) -> Path {
+        var path = Path()
+        let steps = 240
+        for i in 0...steps {
+            let angle = Double(i) / Double(steps) * 2 * .pi
+            let cosA = cos(angle), sinA = sin(angle)
+            let x = cx + CGFloat(copysign(pow(abs(cosA), 2.0 / power), cosA)) * a
+            let y = cy + CGFloat(copysign(pow(abs(sinA), 2.0 / power), sinA)) * b
+            if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    /// 用「整屏减去超椭圆」得到外部区域
+    private func outsideOf(_ inner: Path, size: CGSize) -> Path {
+        var p = Path(CGRect(origin: .zero, size: size))
+        p.addPath(inner)
+        p.closeSubpath()
+        return p
+    }
+}
+
