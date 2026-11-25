@@ -15,7 +15,8 @@ import UIKit
 final class BlockCursorTextView: NSTextView {
     var blockCursorColor: NSColor = NSColor(srgbRed: 0x66 / 255.0, green: 0xFF / 255.0, blue: 0x88 / 255.0, alpha: 1)
 
-    private let cursorView = NSImageView()
+    private let cursorView = NSImageView()      // 星形（文本末尾使用）
+    private let cursorBar = NSView()            // 红色细线（文本中间使用）
     private var blinkTimer: Timer?
     private var cursorOn = true
 
@@ -40,6 +41,13 @@ final class BlockCursorTextView: NSTextView {
             cursorView.contentTintColor = blockCursorColor.withAlphaComponent(1)
             cursorView.alphaValue = 1
             addSubview(cursorView)
+
+            cursorBar.wantsLayer = true
+            cursorBar.layer?.backgroundColor = NSColor(srgbRed: 1.0,
+                                                       green: 0x2B / 255.0,
+                                                       blue: 0x2B / 255.0,
+                                                       alpha: 1).cgColor
+            addSubview(cursorBar)
         }
         // 系统光标透明：任何路径都不再画线
         insertionPointColor = .clear
@@ -56,13 +64,13 @@ final class BlockCursorTextView: NSTextView {
     override func resignFirstResponder() -> Bool {
         stopBlinking()
         cursorView.isHidden = true
+        cursorBar.isHidden = true
         return super.resignFirstResponder()
     }
 
     /// 刚输入完：光标立刻亮起并重新计时
     func resetBlink() {
         cursorOn = true
-        cursorView.isHidden = false
         updateCursorFrame()
         startBlinking()
     }
@@ -120,13 +128,24 @@ final class BlockCursorTextView: NSTextView {
                               width: width, height: lr.height)
             }
         }
-        // 图标做成正方形，边长略小于行高，垂直居中对齐行
-        let side = max(rect.height * 0.82, 10)
-        // 光标整体落在插入点右侧，与文字留出空隙
-        cursorView.frame = NSRect(x: rect.minX + 5,
-                                  y: rect.midY - side / 2,
-                                  width: side, height: side)
-        cursorView.isHidden = !cursorOn
+        let atEnd = (caret >= nsLen)
+        if atEnd {
+            // 文本末尾：星形图标（不与文字重叠）
+            let side = max(rect.height * 0.82, 10)
+            cursorView.frame = NSRect(x: rect.minX + 5,
+                                      y: rect.midY - side / 2,
+                                      width: side, height: side)
+            cursorView.isHidden = !cursorOn
+            cursorBar.isHidden = true
+        } else {
+            // 文本中间：红色细线，精确落在两个字之间
+            cursorBar.frame = NSRect(x: rect.minX - 1,
+                                     y: rect.minY,
+                                     width: 2,
+                                     height: rect.height)
+            cursorBar.isHidden = !cursorOn
+            cursorView.isHidden = true
+        }
     }
 
     private func charWidth() -> CGFloat {
