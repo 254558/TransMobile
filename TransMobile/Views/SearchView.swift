@@ -463,7 +463,7 @@ struct WordCard: View {
                     speak()
                 } label: {
                     Text(result.phonetic)
-                        .font(PixelFont.english(16))
+                        .font(PixelFont.font(18))
                         .foregroundColor(.pxSky)
                 }
                 .buttonStyle(.plain)
@@ -488,12 +488,11 @@ struct WordCard: View {
             if !result.example.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(result.example)
-                        .font(PixelFont.english(32))
+                        .font(PixelFont.font(22))
                         .foregroundColor(.pxText)
                         .lineSpacing(6)
                         .crtText()
-                        .tappableText(result.example, fontSize: 32, lineSpacing: 6,
-                                      fontName: PixelFont.englishPostScriptName) { word in
+                        .tappableText(result.example, fontSize: 22, lineSpacing: 6) { word in
                             appendLookup(word)
                         }
                     if !result.exampleTranslation.isEmpty {
