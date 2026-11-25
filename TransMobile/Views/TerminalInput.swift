@@ -121,7 +121,7 @@ final class BlockCursorTextView: NSTextView {
             }
         }
         // 图标做成正方形，边长略小于行高，垂直居中对齐行
-        let side = max(rect.height * 1.0, 12)
+        let side = max(rect.height * 0.82, 10)
         // 光标整体落在插入点右侧，与文字留出空隙
         cursorView.frame = NSRect(x: rect.minX + 5,
                                   y: rect.midY - side / 2,
