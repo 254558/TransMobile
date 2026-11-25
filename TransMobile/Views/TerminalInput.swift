@@ -302,6 +302,19 @@ struct TerminalInput: NSViewRepresentable {
 
 #if os(iOS)
 
+/// 布局变化时回调，用来重算高度与光标位置
+final class CursorTextView: UITextView {
+    var onLayout: (() -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // 文本容器宽度跟随视图宽度，保证自动换行
+        textContainer.widthTracksTextView = true
+        textContainer.size = CGSize(width: bounds.width, height: .greatestFiniteMagnitude)
+        onLayout?()
+    }
+}
+
 /// iOS 版终端输入框：UITextView + 隐藏系统光标 + 自绘光标
 /// （末尾星形图标，文本中间红色细线，与 macOS 版一致）
 struct TerminalTextInput: UIViewRepresentable {
@@ -309,8 +322,8 @@ struct TerminalTextInput: UIViewRepresentable {
     @Binding var height: CGFloat
     var fontSize: CGFloat = 26
 
-    func makeUIView(context: Context) -> UITextView {
-        let tv = UITextView()
+    func makeUIView(context: Context) -> CursorTextView {
+        let tv = CursorTextView()
         tv.delegate = context.coordinator
         tv.backgroundColor = .clear
         tv.textColor = .white
@@ -324,11 +337,15 @@ struct TerminalTextInput: UIViewRepresentable {
         tv.autocapitalizationType = .none
         tv.spellCheckingType = .no
         tv.text = text
+        tv.onLayout = { [weak tv] in
+            guard let tv else { return }
+            context.coordinator.handleLayout(tv)
+        }
         context.coordinator.attach(to: tv)
         return tv
     }
 
-    func updateUIView(_ tv: UITextView, context: Context) {
+    func updateUIView(_ tv: CursorTextView, context: Context) {
         if tv.text != text {
             tv.text = text
         }
@@ -388,6 +405,12 @@ struct TerminalTextInput: UIViewRepresentable {
 
         func textViewDidChangeSelection(_ tv: UITextView) {
             resetBlink()
+        }
+
+        /// 布局变化：重算高度 + 光标位置
+        func handleLayout(_ tv: UITextView) {
+            updateHeight(tv, binding: heightBinding)
+            updateCursor()
         }
 
         func updateHeight(_ tv: UITextView, binding: Binding<CGFloat>) {
