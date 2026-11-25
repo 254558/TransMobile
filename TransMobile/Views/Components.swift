@@ -211,3 +211,21 @@ struct PixelIcon: View {
             .frame(width: size, height: size)
     }
 }
+
+// MARK: - kbd 键帽（仿 HTML <kbd> 的按键标签）
+
+struct KbdChip: View {
+    let text: String
+    var color: Color = .pxPurple
+
+    var body: some View {
+        Text(text)
+            .font(PixelFont.font(16))
+            .foregroundColor(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.white.opacity(0.06))
+            .overlay(Rectangle().strokeBorder(color.opacity(0.75), lineWidth: 2))
+            .shadow(color: color.opacity(0.35), radius: 0, x: 2, y: 2)
+    }
+}

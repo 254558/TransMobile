@@ -232,6 +232,7 @@ struct ResultCard: View {
     var waveTrigger: Int = 0
 
     @State private var lookups: [LookupEntry] = []
+    @State private var showCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -239,6 +240,11 @@ struct ResultCard: View {
             ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
                 appendLookup(word)
             })
+            if showCopied {
+                KbdChip(text: "Copied")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+            }
             // 点过的单词逐个追加（缩进像 markdown 定义列表）
             ForEach(lookups) { entry in
                 lookupSection(entry)
@@ -246,6 +252,14 @@ struct ResultCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: waveTrigger) { _, newValue in
+            guard newValue > 0 else { return }
+            withAnimation { showCopied = true }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1600))
+                withAnimation { showCopied = false }
+            }
+        }
         .onChange(of: result.translation) { _, _ in
             // 翻译变了，旧的单词解释作废
             lookups.removeAll()
