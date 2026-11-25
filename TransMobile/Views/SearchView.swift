@@ -347,7 +347,7 @@ struct ScrambleText: View {
     private static let waveStepMs: UInt64 = 40      // 25fps
 
     /// 复制指示：追加在译文末尾，跟着波纹一起扩散
-    private static let copySuffix = " Copied"
+    private static let copySuffix = " Copied!"
 
     private func runWave() {
         waveTask?.cancel()
