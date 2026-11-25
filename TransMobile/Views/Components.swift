@@ -13,9 +13,9 @@ struct TVScanlines: View {
     var lineHeight: CGFloat = 1     // 单条线高度（PDF 导出加粗更明显）
     private let speed = 0.8         // lineSpeed
 
-    // 闪烁：整屏压黑程度的轻微起伏（6% 幅度、5Hz，只有一点呼吸感）
-    var flickerAmount: Double = 0.055
-    var flickerHz: Double = 5.0
+    // 闪烁：随机漫步式明暗抖动（不是周期正弦，节奏不重复）
+    var flickerAmount: Double = 0.07
+    var flickerRate: Double = 0.7     // 每秒变化频次，越低越慢
 
     private var minIntensity: Double {
         0.8 + (0.1 - 0.8) * intensity  // 0.38
@@ -39,9 +39,8 @@ struct TVScanlines: View {
         Canvas { ctx, size in
             // 闪烁：整屏压黑，明暗随正弦起伏（夸张档非常明显）
             if flickerAmount > 0 {
-                let level = flickerAmount * (0.5 + 0.5 * cos(t * flickerHz * 2 * .pi))
                 ctx.fill(Path(CGRect(origin: .zero, size: size)),
-                         with: .color(.black.opacity(level)))
+                         with: .color(.black.opacity(flickerLevel(t))))
             }
 
             var y: CGFloat = 0
@@ -59,6 +58,22 @@ struct TVScanlines: View {
                 y += lineHeight
             }
         }
+    }
+
+    /// 缓慢、无规律的明暗值：在相邻两个随机点之间平滑插值（哈希噪声）
+    private func flickerLevel(_ t: Double) -> Double {
+        let x = t * flickerRate
+        let i = floor(x)
+        let f = x - i
+        let smooth = f * f * (3 - 2 * f)
+        let a = Self.hashNoise(i)
+        let b = Self.hashNoise(i + 1)
+        return (a + (b - a) * smooth) * flickerAmount
+    }
+
+    private static func hashNoise(_ n: Double) -> Double {
+        let v = sin(n * 12.9898) * 43758.5453
+        return v - floor(v)
     }
 
     private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
@@ -94,6 +109,22 @@ struct CRTVignette: View {
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// 缓慢、无规律的明暗值：在相邻两个随机点之间平滑插值（哈希噪声）
+    private func flickerLevel(_ t: Double) -> Double {
+        let x = t * flickerRate
+        let i = floor(x)
+        let f = x - i
+        let smooth = f * f * (3 - 2 * f)
+        let a = Self.hashNoise(i)
+        let b = Self.hashNoise(i + 1)
+        return (a + (b - a) * smooth) * flickerAmount
+    }
+
+    private static func hashNoise(_ n: Double) -> Double {
+        let v = sin(n * 12.9898) * 43758.5453
+        return v - floor(v)
     }
 
     private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
