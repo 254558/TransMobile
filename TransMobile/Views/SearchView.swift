@@ -17,6 +17,7 @@ struct EditorView: View {
     @State private var lastFiredAt: Date = .distantPast
     @State private var deleteEventTimes: [Date] = []
     @State private var lastTranslation: TranslationResult?
+    @State private var inputHeight: CGFloat = 34
     @FocusState private var editorFocused: Bool
 
     /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
@@ -35,30 +36,37 @@ struct EditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 打字画布（随内容长高）
-            TextField("", text: $text, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(PixelFont.font(26))
-                .foregroundColor(.pxText)
-                .tint(.pxCursor)
-                .focused($editorFocused)
-                .lineLimit(1...12)
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-                .autocorrectionDisabled()
-                .frame(minHeight: 32)
-                .overlay(alignment: .topLeading) {
-                    // macOS 局部提示（空窗口在黑底上完全不可见，给一点指引）
-                    #if os(macOS)
-                    if text.isEmpty {
-                        Text("输入单词或句子")
-                            .font(PixelFont.font(26))
-                            .foregroundColor(.pxText.opacity(0.18))
-                            .allowsHitTesting(false)
+            // 终端提示符 + 输入区（随内容长高）
+            HStack(alignment: .top, spacing: 8) {
+                Text(">")
+                    .font(PixelFont.font(26))
+                    .foregroundColor(.sgGreen)
+
+                #if os(macOS)
+                TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: inputHeight)
+                    .overlay(alignment: .topLeading) {
+                        if text.isEmpty {
+                            Text("输入单词或句子")
+                                .font(PixelFont.font(26))
+                                .foregroundColor(.pxText.opacity(0.18))
+                                .allowsHitTesting(false)
+                        }
                     }
-                    #endif
-                }
+                #else
+                TextField("", text: $text, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(PixelFont.font(26))
+                    .foregroundColor(.pxText)
+                    .tint(.pxCursor)
+                    .focused($editorFocused)
+                    .lineLimit(1...12)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .frame(minHeight: 32)
+                #endif
+            }
 
             // 结果区（与输入之间留一段自然空行；点空白处收起键盘）
             ScrollView {

@@ -45,7 +45,7 @@ struct RootView: View {
             TVScanlines()
             CRTVignette()
         }
-        .frame(minWidth: 420, minHeight: 480)
+        .frame(minWidth: 420, idealWidth: 560, minHeight: 480, idealHeight: 760)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 inputText = ""

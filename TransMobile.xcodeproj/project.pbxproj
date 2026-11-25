@@ -18,6 +18,7 @@
 		64598775C6F7F51057022EAB /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */; };
 		67ADBDF3F2DBEBEC4EE1AD27 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D21078D138113D58DE5127A1 /* Theme.swift */; };
 		7447D236FADA0F8F231B2DCE /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */; };
+		7D994F4F2AD99B58BFEB70E0 /* TerminalInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA29AA95EFF422624532F95 /* TerminalInput.swift */; };
 		88107FE880842B5DDDA46DAC /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73806FE83DE8D5DD5C3517C3 /* SearchView.swift */; };
 		8FD33A3572D2AD1C22B99F77 /* LanguageDetect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9E03A559480D3177776B25 /* LanguageDetect.swift */; };
 		935A9BD5ED07DEE493FA84F3 /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */; };
@@ -29,6 +30,7 @@
 		D7CC3B71FB5962682C656D95 /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
 		DD6E7E2A1A8F9FDC4EF7CA8B /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
 		DDEBE25B622CAB6C15395E05 /* LanguageDetect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9E03A559480D3177776B25 /* LanguageDetect.swift */; };
+		DFCFBAA7363035E997E778B0 /* TerminalInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA29AA95EFF422624532F95 /* TerminalInput.swift */; };
 		F30F5D59D7F199793759CDBC /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
 		F3A1C6753E681A038460B98E /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */; };
 /* End PBXBuildFile section */
@@ -47,6 +49,7 @@
 		C177A3689BF5C7AC3FD039FF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D21078D138113D58DE5127A1 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		E2E1D272039DE21213541197 /* TransMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TransMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EFA29AA95EFF422624532F95 /* TerminalInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalInput.swift; sourceTree = "<group>"; };
 		F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "fusion-pixel-12px-monospaced-zh_hans.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -81,6 +84,7 @@
 			children = (
 				4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */,
 				73806FE83DE8D5DD5C3517C3 /* SearchView.swift */,
+				EFA29AA95EFF422624532F95 /* TerminalInput.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -230,6 +234,7 @@
 				8FD33A3572D2AD1C22B99F77 /* LanguageDetect.swift in Sources */,
 				88107FE880842B5DDDA46DAC /* SearchView.swift in Sources */,
 				F3A1C6753E681A038460B98E /* SpeechService.swift in Sources */,
+				7D994F4F2AD99B58BFEB70E0 /* TerminalInput.swift in Sources */,
 				67ADBDF3F2DBEBEC4EE1AD27 /* Theme.swift in Sources */,
 				F30F5D59D7F199793759CDBC /* TransMobileApp.swift in Sources */,
 				5A27C912B952BE6A03A5187E /* TranslationResult.swift in Sources */,
@@ -247,6 +252,7 @@
 				DDEBE25B622CAB6C15395E05 /* LanguageDetect.swift in Sources */,
 				BFB7C5FE4F2FA616F0FF618E /* SearchView.swift in Sources */,
 				935A9BD5ED07DEE493FA84F3 /* SpeechService.swift in Sources */,
+				DFCFBAA7363035E997E778B0 /* TerminalInput.swift in Sources */,
 				4A8BF12B4A5E1095843ED49A /* Theme.swift in Sources */,
 				D7CC3B71FB5962682C656D95 /* TransMobileApp.swift in Sources */,
 				A3024D69291CF35466F6300E /* TranslationResult.swift in Sources */,
