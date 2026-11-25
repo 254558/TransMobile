@@ -13,7 +13,6 @@ extension Color {
     static let lcdText = Color(hex: 0x9BBC0F)
     static let sgGreen = Color(hex: 0x66FF88)   // 鱿鱼绿（音标/圆点/引用）
     static let sgRed = Color(hex: 0xFF2B2B)     // 鱿鱼红
-    static let pxPurple = Color(hex: 0xD8B4FE)   // 亮紫（查词词头）
     static let pxSky = Color(hex: 0x9CDCFE)      // 浅蓝（例句）
 
     init(hex: UInt32) {
