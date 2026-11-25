@@ -18,6 +18,7 @@ struct EditorView: View {
     @State private var deleteEventTimes: [Date] = []
     @State private var lastTranslation: TranslationResult?
     @State private var inputHeight: CGFloat = 34
+    @State private var copiedToast = false
     @FocusState private var editorFocused: Bool
 
     /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
@@ -57,8 +58,25 @@ struct EditorView: View {
             .onTapGesture {
                 editorFocused = false
             }
+            #if os(iOS)
+            // 下拉 = 复制英文（替代刷新）
+            .refreshable {
+                await pullToCopyWithFeedback()
+            }
+            #endif
 
             Spacer(minLength: 0)
+        }
+        .overlay(alignment: .top) {
+            if copiedToast {
+                Text("已复制英文")
+                    .font(PixelFont.font(16))
+                    .foregroundColor(.sgGreen)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.black.opacity(0.85))
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .onChange(of: text) { oldValue, newValue in
             handleLongPressDelete(oldValue, newValue)
@@ -165,6 +183,36 @@ struct EditorView: View {
                     withAnimation { phase = .loading(kind) }
                 }
             }
+        }
+    }
+
+    // MARK: - 下拉复制
+
+    /// 当前结果里的英文内容
+    private var currentEnglish: String? {
+        switch phase {
+        case .translation(let r): return r.translation
+        case .word(let r): return r.word
+        default: return nil
+        }
+    }
+
+    /// 在「刷新」手势的位置触发：复制英文
+    private func pullToCopyWithFeedback() async {
+        guard let english = currentEnglish, !english.isEmpty else { return }
+        await MainActor.run {
+            #if os(iOS)
+            UIPasteboard.general.string = english
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            #else
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(english, forType: .string)
+            #endif
+            withAnimation { copiedToast = true }
+        }
+        try? await Task.sleep(for: .milliseconds(700))
+        await MainActor.run {
+            withAnimation { copiedToast = false }
         }
     }
 }
