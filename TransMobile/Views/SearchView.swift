@@ -236,7 +236,7 @@ struct EditorView: View {
         case .loading(let kind):
             LoadingDots(text: kind == .word ? "查询中" : "翻译中")
         case .word(let result):
-            WordCard(result: result)
+            WordCard(result: result, clearTrigger: waveTrigger)
         case .translation(let result):
             ResultCard(result: result, waveTrigger: waveTrigger)
         }
@@ -351,7 +351,7 @@ struct ResultCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
-            ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
+            ScrambleText(text: result.translation, grammar: result.grammar, waveTrigger: waveTrigger, onWordTap: { word in
                 appendLookup(word)
             })
             // 点过的单词逐个追加（缩进像 markdown 定义列表）
@@ -370,7 +370,7 @@ struct ResultCard: View {
     @ViewBuilder
     private func lookupSection(_ entry: LookupEntry) -> some View {
         if let dictResult = entry.result {
-            WordCard(result: dictResult)
+            WordCard(result: dictResult, clearTrigger: waveTrigger)
         } else {
             LoadingDots(text: "查询中")
         }
@@ -403,6 +403,7 @@ struct ResultCard: View {
 
 struct ScrambleText: View {
     let text: String
+    var grammar: [GrammarMark] = []
     var fontSize: CGFloat = 32
     var color: Color = .pxText
     var useEnglishFont: Bool = true
@@ -419,11 +420,39 @@ struct ScrambleText: View {
     @State private var textWidth: CGFloat = 0
     @State private var charCenters: [CGPoint] = []   // text + Copied! 每个字符的版面中心
     @State private var waveCenter: CGPoint = .zero   // 这一轮波纹的落点
+    @State private var grammarSegments: [GrammarSegment] = []
+    @State private var grammarProgress: CGFloat = 0
+    @State private var grammarSuppressed = false
+    @State private var grammarTask: Task<Void, Never>?
 
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
     private var fontName: String {
         useEnglishFont ? PixelFont.englishPostScriptName : PixelFont.postScriptName
+    }
+
+    /// 波纹结束后 Copied! 所占的区域（给星屑定位）
+    private var copiedRect: CGRect? {
+        guard waveRunning, waveRad == .infinity, !charCenters.isEmpty else { return nil }
+        let base = text.count
+        let suffixLen = Self.copySuffix.count
+        // 跳过 " Copied!" 前面的空格：它会留在上一行末尾，把星屑区域拉得满屏都是
+        let startIdx = base + 1
+        let endIdx = base + suffixLen
+        guard charCenters.count >= endIdx, startIdx < endIdx else { return nil }
+        var pts = Array(charCenters[startIdx..<endIdx])
+        // 万一 Copied! 自己也被折行，只取字数最多的那一行
+        if let minY = pts.map({ $0.y }).min(), let maxY = pts.map({ $0.y }).max(),
+           maxY - minY > fontSize * 1.2 {
+            let groups = Dictionary(grouping: pts, by: { Int($0.y.rounded()) })
+            if let best = groups.max(by: { $0.value.count < $1.value.count })?.value {
+                pts = best
+            }
+        }
+        guard let minX = pts.map({ $0.x }).min(), let maxX = pts.map({ $0.x }).max(),
+              let minY = pts.map({ $0.y }).min(), let maxY = pts.map({ $0.y }).max() else { return nil }
+        return CGRect(x: minX - 14, y: minY - 15,
+                      width: maxX - minX + 28, height: maxY - minY + 30)
     }
     private var font: Font {
         useEnglishFont ? PixelFont.english(fontSize) : PixelFont.font(fontSize)
@@ -474,7 +503,15 @@ struct ScrambleText: View {
     /// 复制指示：追加在译文末尾，跟着波纹一起扩散
     private static let copySuffix = " Copied!"
 
+    /// 译文行距：比原来的 8 大一点，给手绘圈留出上下空间
+    private static let textLineSpacing: CGFloat = 12
+    /// 手绘标注画布上下留白（圈会探出字形框）
+    private static let annotationInset: CGFloat = 10
+
     private func runWave() {
+        grammarSuppressed = true
+        grammarProgress = 0
+        grammarTask?.cancel()
         waveTask?.cancel()
         let base = Array(text)
         let chars = base + Array(Self.copySuffix)
@@ -482,7 +519,8 @@ struct ScrambleText: View {
 
         // 按当前排版算出每个字符的中心点（含 Copied! 后缀）
         let centers = Self.characterCenters(for: String(chars), width: textWidth,
-                                            fontSize: fontSize, useEnglishFont: useEnglishFont)
+                                            fontSize: fontSize, useEnglishFont: useEnglishFont,
+                                            lineSpacing: Self.textLineSpacing)
         // 随机选一个非空格字符作为「石子落水点」
         var drop = CGPoint.zero
         if !centers.isEmpty {
@@ -544,7 +582,8 @@ struct ScrambleText: View {
 
     /// 用 TextKit 把每个字符排到 (x, y)，与 Text 的实际排版一致
     private static func characterCenters(for string: String, width: CGFloat,
-                                         fontSize: CGFloat, useEnglishFont: Bool) -> [CGPoint] {
+                                         fontSize: CGFloat, useEnglishFont: Bool,
+                                         lineSpacing: CGFloat) -> [CGPoint] {
         guard width > 0, !string.isEmpty else { return [] }
         let name = useEnglishFont ? PixelFont.englishPostScriptName : PixelFont.postScriptName
         #if os(iOS)
@@ -553,7 +592,7 @@ struct ScrambleText: View {
         let font = NSFont(name: name, size: fontSize) ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
         #endif
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 8
+        paragraph.lineSpacing = lineSpacing
         let storage = NSTextStorage(string: string, attributes: [.font: font, .paragraphStyle: paragraph])
         let layout = NSLayoutManager()
         let container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
@@ -586,25 +625,59 @@ struct ScrambleText: View {
 
     var body: some View {
         Text(attributedDisplay)
-            .lineSpacing(8)
+            .lineSpacing(Self.textLineSpacing)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 3)
             .background(
                 GeometryReader { geo in
                     Color.clear
-                        .onAppear { textWidth = geo.size.width }
-                        .onChange(of: geo.size.width) { _, w in textWidth = w }
+                        .onAppear {
+                            textWidth = geo.size.width
+                            rebuildGrammar(width: geo.size.width)
+                            startGrammarIfReady()
+                        }
+                        .onChange(of: geo.size.width) { _, w in
+                            textWidth = w
+                            rebuildGrammar(width: w)
+                            startGrammarIfReady()
+                        }
                 }
             )
+            .background(
+                GrammarAnnotationsBackground(segments: grammarSegments,
+                                             fontSize: fontSize,
+                                             progress: grammarProgress,
+                                             inset: Self.annotationInset)
+            )
             .crtText()
-            .tappableText(String(display), fontSize: fontSize, lineSpacing: 8,
+            .tappableText(String(display), fontSize: fontSize, lineSpacing: Self.textLineSpacing,
                           fontName: fontName) { word in
                 onWordTap?(word)
             }
+            .overlay(alignment: .topLeading) {
+                if let rect = copiedRect {
+                    CopiedSparkles(rect: rect)
+                }
+            }
             .onChange(of: text) { _, newValue in scramble(to: newValue) }
-            .onChange(of: waveTrigger) { _, _ in runWave() }
+            .onChange(of: grammar) { _, _ in
+                rebuildGrammar()
+                startGrammarIfReady()
+            }
+            .onChange(of: waveTrigger) { _, _ in
+                grammarSuppressed = true
+                grammarProgress = 0
+                grammarTask?.cancel()
+                runWave()
+            }
             .onAppear {
                 if display.isEmpty {
                     display = Array(text)
+                }
+                rebuildGrammar()
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(160))
+                    startGrammarIfReady()
                 }
             }
     }
@@ -614,6 +687,9 @@ struct ScrambleText: View {
         waveRunning = false
         waveRad = .infinity
         glitched = []
+        grammarSuppressed = false
+        grammarProgress = 0
+        grammarTask?.cancel()
         let newChars = Array(newText)
 
         // 长度变短：直接截断
@@ -659,6 +735,8 @@ struct ScrambleText: View {
         }
         if !Task.isCancelled {
             display = newChars
+            rebuildGrammar()
+            startGrammarIfReady()
         }
     }
 
@@ -684,6 +762,32 @@ struct ScrambleText: View {
         }
         if !Task.isCancelled {
             display = newChars
+            rebuildGrammar()
+            startGrammarIfReady()
+        }
+    }
+
+    // MARK: 语法标注
+
+    private func rebuildGrammar(width explicit: CGFloat? = nil) {
+        let w = explicit ?? textWidth
+        grammarSegments = GrammarSegments.build(text: text, marks: grammar, width: w,
+                                                fontSize: fontSize, lineSpacing: Self.textLineSpacing)
+    }
+
+    private func startGrammarIfReady() {
+        guard !grammarSuppressed, !waveRunning, !grammarSegments.isEmpty else { return }
+        guard String(display) == text else { return }
+        grammarTask?.cancel()
+        grammarProgress = 0
+        grammarTask = Task { @MainActor in
+            let steps = 20
+            for i in 0...steps {
+                if Task.isCancelled { return }
+                let t = CGFloat(i) / CGFloat(steps)
+                grammarProgress = 1 - CGFloat(pow(Double(1 - t), 3))
+                try? await Task.sleep(for: .milliseconds(30))
+            }
         }
     }
 }
@@ -779,10 +883,92 @@ private extension View {
     }
 }
 
+/// 例句 + 语法标注：引导词=荧光笔色块，谓语动词=圈，介词短语=下划线，非谓语=方框
+/// 下拉复制（clearTrigger 变化）时清除标注
+struct GrammarExampleText: View {
+    let example: String
+    let marks: [GrammarMark]
+    var clearTrigger: Int = 0
+    let onWordTap: (String) -> Void
+
+    @State private var width: CGFloat = 0
+    @State private var segments: [GrammarSegment] = []
+    @State private var progress: CGFloat = 0
+    @State private var suppressed = false
+    @State private var animTask: Task<Void, Never>?
+
+    private let fontSize: CGFloat = 22
+    private let spacing: CGFloat = 6
+
+    var body: some View {
+        Text(example)
+            .font(PixelFont.font(fontSize))
+            .foregroundColor(.pxText)
+            .lineSpacing(spacing)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 4)          // 给下划线留位置
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear {
+                            width = geo.size.width
+                            rebuild()
+                        }
+                        .onChange(of: geo.size.width) { _, w in
+                            width = w
+                            rebuild()
+                        }
+                }
+            )
+            .background(
+                GrammarAnnotationsBackground(segments: segments,
+                                             fontSize: fontSize,
+                                             progress: progress,
+                                             inset: 8)
+            )
+            .crtText()
+            .tappableText(example, fontSize: fontSize, lineSpacing: spacing,
+                          fontName: PixelFont.postScriptName) { word in
+                onWordTap(word)
+            }
+            .onChange(of: clearTrigger) { _, _ in
+                suppressed = true
+                progress = 0
+                animTask?.cancel()
+            }
+            .onChange(of: example) { _, _ in
+                suppressed = false
+                rebuild()
+            }
+            .onAppear {
+                rebuild()
+            }
+    }
+
+    private func rebuild() {
+        guard width > 0 else { return }
+        segments = GrammarSegments.build(text: example, marks: marks, width: width,
+                                         fontSize: fontSize, lineSpacing: spacing)
+        guard !suppressed, !segments.isEmpty else { return }
+        animTask?.cancel()
+        progress = 0
+        animTask = Task { @MainActor in
+            let steps = 20
+            for i in 0...steps {
+                if Task.isCancelled { return }
+                let t = CGFloat(i) / CGFloat(steps)
+                progress = 1 - CGFloat(pow(Double(1 - t), 3))
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+    }
+}
+
 // MARK: - 查词结果（与翻译一样自然平铺；释义/例句可继续点词嵌套查词）
 
 struct WordCard: View {
     let result: DictionaryResult
+    var clearTrigger: Int = 0
 
     @State private var nested: [LookupEntry] = []
 
@@ -836,14 +1022,11 @@ struct WordCard: View {
             }
             if !result.example.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(result.example)
-                        .font(PixelFont.font(22))
-                        .foregroundColor(.pxText)
-                        .lineSpacing(6)
-                        .crtText()
-                        .tappableText(result.example, fontSize: 22, lineSpacing: 6) { word in
-                            appendLookup(word)
-                        }
+                    GrammarExampleText(example: result.example,
+                                       marks: result.exampleGrammar,
+                                       clearTrigger: clearTrigger) { word in
+                        appendLookup(word)
+                    }
                     if !result.exampleTranslation.isEmpty {
                         Text(result.exampleTranslation)
                             .font(PixelFont.font(18))
@@ -857,7 +1040,7 @@ struct WordCard: View {
             ForEach(nested) { entry in
                 Group {
                     if let dictResult = entry.result {
-                        WordCard(result: dictResult)
+                        WordCard(result: dictResult, clearTrigger: clearTrigger)
                     } else {
                         LoadingDots(text: "查询中")
                     }

@@ -5,11 +5,13 @@ struct TranslationResult: Codable {
     let translation: String
     let sourceLanguage: String
     let targetLanguage: String
+    let grammar: [GrammarMark]
 
     enum CodingKeys: String, CodingKey {
         case translation
         case sourceLanguage = "source_language"
         case targetLanguage = "target_language"
+        case grammar
     }
 
     init(from decoder: Decoder) throws {
@@ -17,14 +19,16 @@ struct TranslationResult: Codable {
         self.translation = try container.decode(String.self, forKey: .translation)
         self.sourceLanguage = (try? container.decode(String.self, forKey: .sourceLanguage)) ?? ""
         self.targetLanguage = (try? container.decode(String.self, forKey: .targetLanguage)) ?? ""
+        self.grammar = (try? container.decode([GrammarMark].self, forKey: .grammar)) ?? []
         self.original = ""
     }
 
     init(original: String, translation: String, sourceLanguage: String = "",
-         targetLanguage: String = "") {
+         targetLanguage: String = "", grammar: [GrammarMark] = []) {
         self.original = original
         self.translation = translation
         self.sourceLanguage = sourceLanguage
         self.targetLanguage = targetLanguage
+        self.grammar = grammar
     }
 }
