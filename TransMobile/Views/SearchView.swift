@@ -59,7 +59,7 @@ struct EditorView: View {
     /// iOS 下拉触发阈值（pt）
     private static let pullThreshold: CGFloat = 110
     /// macOS 两指下拉触发阈值（比手机灵敏，拉一小段就够）
-    private static let macPullThreshold: CGFloat = 34
+    private static let macPullThreshold: CGFloat = 16
 
     /// 长按退格清空：1 秒内连续删除 ≥ 8 次视为长按（系统自动连删约 30 字/秒）
     private let deleteWindow: TimeInterval = 1.0
