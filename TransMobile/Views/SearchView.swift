@@ -414,8 +414,11 @@ struct ScrambleText: View {
     @State private var scrambleTask: Task<Void, Never>?
     @State private var glitched: Set<Int> = []
     @State private var waveRunning = false
-    @State private var waveRad: Double = .infinity   // 当前波纹半径（infinity = 全部可见）
+    @State private var waveRad: Double = .infinity   // 当前波纹半径（pt；infinity = 全部扫完）
     @State private var waveTask: Task<Void, Never>?
+    @State private var textWidth: CGFloat = 0
+    @State private var charCenters: [CGPoint] = []   // text + Copied! 每个字符的版面中心
+    @State private var waveCenter: CGPoint = .zero   // 这一轮波纹的落点
 
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
@@ -426,18 +429,26 @@ struct ScrambleText: View {
         useEnglishFont ? PixelFont.english(fontSize) : PixelFont.font(fontSize)
     }
 
-    /// 逐字符着色：波纹扫过的字变紫；正文不隐藏，只有末尾 Copied! 随波前长出来
+    /// 逐字符着色：以随机落点为圆心，360° 圆形波纹扫过的字变紫；
+    /// 正文不隐藏，只有末尾 Copied! 等波前扫到才出现
     private var attributedDisplay: AttributedString {
         var out = AttributedString()
         let baseCount = text.count
-        let center = Double(display.count - 1) / 2
+        let fallbackCenter = Double(display.count - 1) / 2
+        let centers = charCenters
         for (i, ch) in display.enumerated() {
             var piece = AttributedString(String(ch))
             piece.font = font
-            let dist = abs(Double(i) - center)
+            let dist: Double
+            if i < centers.count, !centers.isEmpty {
+                let p = centers[i]
+                dist = hypot(Double(p.x - waveCenter.x), Double(p.y - waveCenter.y))
+            } else {
+                dist = abs(Double(i) - fallbackCenter) * Double(fontSize)
+            }
             let swept = (waveRad == .infinity) || dist <= waveRad
             if i >= baseCount {
-                // Copied! 后缀：波前扫到才出现，看起来是从中间长出来的
+                // Copied! 后缀：波前扫到才出现，跟着圆环长出来
                 piece.foregroundColor = swept ? Color.pxAmber : .clear
             } else if waveRunning {
                 // 正文一直都在：扫过的变紫，没扫到的保持原色
@@ -453,12 +464,12 @@ struct ScrambleText: View {
     // MARK: - 字符波纹（移植 ascii-glitch-vue 的 useASCIIShift）
 
     private static let wavePool = Array(".,·-─~+:;=*π┐┌┘┴┬╗╔╝╚╬╠╣╩╦║░▒▓█▄▀▌▐■!?&#$@0123456789*")
-    private static let waveThresh: Double = 6
-    private static let waveBuf: Double = 5
     private static let waveStepMs: UInt64 = 40      // 25fps
-    /// 波前速度（字/秒）：译文越长，波纹跑得越久，不会一闪而过
-    private static let waveCharsPerSecond: Double = 34
-    private static let waveMinDuration: Double = 1.0
+    /// 波纹扩散速度（pt/秒）：像石子入水，从随机一点 360° 往外扩
+    private static let wavePointsPerSecond: Double = 380
+    /// 波前乱码环带的宽度（pt）
+    private static let waveBand: Double = 34
+    private static let waveMinDuration: Double = 0.9
 
     /// 复制指示：追加在译文末尾，跟着波纹一起扩散
     private static let copySuffix = " Copied!"
@@ -468,11 +479,33 @@ struct ScrambleText: View {
         let base = Array(text)
         let chars = base + Array(Self.copySuffix)
         guard !base.isEmpty else { return }
-        let center = chars.count / 2
-        let maxDist = Double(max(center, chars.count - 1 - center))
-        let revealTime = (maxDist + Self.waveBuf) / Self.waveCharsPerSecond
-        let duration = max(Self.waveMinDuration, revealTime + 0.25)
+
+        // 按当前排版算出每个字符的中心点（含 Copied! 后缀）
+        let centers = Self.characterCenters(for: String(chars), width: textWidth,
+                                            fontSize: fontSize, useEnglishFont: useEnglishFont)
+        // 随机选一个非空格字符作为「石子落水点」
+        var drop = CGPoint.zero
+        if !centers.isEmpty {
+            let candidates = base.indices.filter { base[$0] != " " }
+            let pick = candidates.randomElement() ?? base.count / 2
+            if pick < centers.count { drop = centers[pick] }
+        }
+        // 每个字符到落点的距离（pt）；排版量不到时退回一维距离
+        var distances: [Double]
+        if centers.count == chars.count {
+            distances = (0..<chars.count).map { i in
+                hypot(Double(centers[i].x - drop.x), Double(centers[i].y - drop.y))
+            }
+        } else {
+            let c = Double(chars.count - 1) / 2
+            distances = (0..<chars.count).map { abs(Double($0) - c) * Double(fontSize) }
+        }
+        let maxDist = distances.max() ?? 0
+        let duration = max(Self.waveMinDuration, maxDist / Self.wavePointsPerSecond + 0.3)
         let steps = Int(duration / (Double(Self.waveStepMs) / 1000))
+
+        charCenters = centers
+        waveCenter = drop
 
         waveTask = Task { @MainActor in
             waveRunning = true
@@ -480,17 +513,17 @@ struct ScrambleText: View {
             for step in 0...steps {
                 if Task.isCancelled { break }
                 let age = Double(step) * Double(Self.waveStepMs) / 1000
-                let rad = age * Self.waveCharsPerSecond
+                let rad = age * Self.wavePointsPerSecond
 
                 var next = chars
                 var nextGlitch: Set<Int> = []
                 for (i, ch) in chars.enumerated() {
                     if ch == " " { continue }
-                    let dist = abs(Double(i) - Double(center))
+                    let dist = distances[i]
                     guard dist <= rad else { continue }
-                    let intens = max(0, rad - dist)
-                    guard intens <= Self.waveThresh, intens > 0 else { continue }
-                    let idx = (Int(dist) * 3 + step) % Self.wavePool.count
+                    let intens = rad - dist
+                    guard intens <= Self.waveBand, intens > 0 else { continue }
+                    let idx = (i * 3 + step) % Self.wavePool.count
                     next[i] = Self.wavePool[idx]
                     nextGlitch.insert(i)
                 }
@@ -500,13 +533,46 @@ struct ScrambleText: View {
                 try? await Task.sleep(for: .milliseconds(Self.waveStepMs))
             }
             if !Task.isCancelled {
-                // 波纹扫完：译文保持紫色、Copied 常驻红色，直到译文变化
+                // 波纹扫完：译文保持紫色、Copied 常驻，直到译文变化
                 display = base + Array(Self.copySuffix)
                 glitched = []
                 waveRunning = true
                 waveRad = .infinity
             }
         }
+    }
+
+    /// 用 TextKit 把每个字符排到 (x, y)，与 Text 的实际排版一致
+    private static func characterCenters(for string: String, width: CGFloat,
+                                         fontSize: CGFloat, useEnglishFont: Bool) -> [CGPoint] {
+        guard width > 0, !string.isEmpty else { return [] }
+        let name = useEnglishFont ? PixelFont.englishPostScriptName : PixelFont.postScriptName
+        #if os(iOS)
+        let font = UIFont(name: name, size: fontSize) ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        #else
+        let font = NSFont(name: name, size: fontSize) ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        #endif
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 8
+        let storage = NSTextStorage(string: string, attributes: [.font: font, .paragraphStyle: paragraph])
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+
+        let advance = ("M" as NSString).size(withAttributes: [.font: font]).width
+        let count = string.count
+        var centers: [CGPoint] = []
+        centers.reserveCapacity(count)
+        for i in 0..<count {
+            let glyph = layout.glyphIndexForCharacter(at: i)
+            let line = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let loc = layout.location(forGlyphAt: glyph)
+            centers.append(CGPoint(x: loc.x + advance / 2, y: line.midY))
+        }
+        return centers
     }
 
     // 洗牌模式（ShuffleCode，修改文字用）
@@ -521,6 +587,14 @@ struct ScrambleText: View {
     var body: some View {
         Text(attributedDisplay)
             .lineSpacing(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { textWidth = geo.size.width }
+                        .onChange(of: geo.size.width) { _, w in textWidth = w }
+                }
+            )
             .crtText()
             .tappableText(String(display), fontSize: fontSize, lineSpacing: 8,
                           fontName: fontName) { word in
