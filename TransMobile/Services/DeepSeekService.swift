@@ -113,11 +113,13 @@ actor DeepSeekService {
         return content
     }
 
-    // MARK: - 提示词（星际争霸副官风格：极致精简）
+    // MARK: - 提示词（自然、地道，不逐字直译）
 
     private static let translatePrompt = """
-    你是一个专业翻译引擎。把用户给的内容翻译成目标语言，遵守：
-    能简单就简单，能省略就省略，就像星际争霸基地/副官语音
+    你是一个专业翻译引擎。把用户给的内容翻译成目标语言，要求：
+    1. 地道、自然，像目标语言的母语者会说的话，不要逐字直译，不要翻译腔
+    2. 准确传达原意和语气；省略的主语、语气词按目标语言习惯处理
+    3. 不要解释、不要加注，只给译文
     请严格返回一个 json 对象，不要包含 markdown 标记：
     {
       "translation": "翻译结果",
@@ -132,15 +134,15 @@ actor DeepSeekService {
     {
       "word": "查询的单词",
       "phonetic": "音标，形如 /.../，没有就填空字符串；查中文词时填对应英文词及其音标，形如「/pəˈsɪmən/ persimmon」",
+      "pos": "词性缩写：n. / v. / adj. / adv. / prep. / pron. / phrase 等；有多个词性用「adj./n.」",
       "meaning": "中文大白话释义，挑最常用的 1-3 个意思，用 ①②③ 分条，每条一句话",
       "example": "一句日常口语里真的会用的英文例句",
       "example_translation": "例句的大白话中文翻译"
     }
 
     规则：
-    1. 查英文单词：word 填原词，meaning 用中文大白话解释
-    2. 查中文词：word 填中文原词，phonetic 必须给出对应英文词的音标和拼写（形如「/pəˈsɪmən/ persimmon」），meaning 填空字符串（用户只关心英文词、音标和例句），example 用英文
+    1. 查英文单词：word 填原词，pos 填最常用词性，meaning 用中文大白话解释
+    2. 查中文词：word 填中文原词，phonetic 必须给出对应英文词的音标和拼写（形如「/pəˈsɪmən/ persimmon」），pos 填该英文词的词性，meaning 填空字符串（用户只关心英文词、音标和例句），example 用英文
     3. 例句必须日常口语，拒绝书面语
-    4. 不要返回词性，用户不关心
     """
 }

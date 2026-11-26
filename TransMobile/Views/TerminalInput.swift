@@ -305,6 +305,17 @@ struct TerminalInput: NSViewRepresentable {
 /// 布局变化时回调，用来更新光标位置
 final class CursorTextView: UITextView {
     var onLayout: (() -> Void)?
+    private var didAutoFocus = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, !didAutoFocus else { return }
+        didAutoFocus = true
+        // 进 App 直接聚焦：键盘弹出、星形光标立刻开始闪
+        DispatchQueue.main.async { [weak self] in
+            self?.becomeFirstResponder()
+        }
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -320,7 +331,6 @@ struct TerminalTextInput: UIViewRepresentable {
     var fontSize: CGFloat = 26
 
     private let minHeight: CGFloat = 34
-    private let maxHeight: CGFloat = 260
 
     func makeUIView(context: Context) -> CursorTextView {
         let tv = CursorTextView()
@@ -332,6 +342,9 @@ struct TerminalTextInput: UIViewRepresentable {
             ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
         tv.textContainerInset = UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
         tv.textContainer.lineFragmentPadding = 0
+        tv.textContainer.widthTracksTextView = true
+        tv.textContainer.heightTracksTextView = false
+        tv.textContainer.size = CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
         tv.isScrollEnabled = false
         tv.autocorrectionType = .no
         tv.autocapitalizationType = .none
@@ -360,12 +373,11 @@ struct TerminalTextInput: UIViewRepresentable {
         }
     }
 
-    /// 关键：由 SwiftUI 按可用宽度测量高度 → 自动换行 + 自动长高
+    /// 关键：由 SwiftUI 按可用宽度测量高度 → 自动换行 + 一直长高（不内部滚动）
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: CursorTextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0 else { return nil }
         let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        let h = min(max(fitting.height, minHeight), maxHeight)
-        return CGSize(width: width, height: h)
+        return CGSize(width: width, height: max(fitting.height, minHeight))
     }
 
     func makeCoordinator() -> Coordinator {
@@ -415,6 +427,15 @@ struct TerminalTextInput: UIViewRepresentable {
             resetBlink()
         }
 
+        func textViewDidBeginEditing(_ tv: UITextView) {
+            resetBlink()
+        }
+
+        func textViewDidEndEditing(_ tv: UITextView) {
+            updateCursor(tv)
+        }
+
+
         func resetBlink() {
             cursorOn = true
             if let tv = textView { updateCursor(tv) }
@@ -439,8 +460,13 @@ struct TerminalTextInput: UIViewRepresentable {
             blinkTimer?.invalidate()
         }
 
-        /// 末尾用星形图标，文本中间用红色细线
+        /// 末尾用星形图标，文本中间用红色细线；失去焦点时隐藏
         func updateCursor(_ tv: UITextView) {
+            guard tv.isFirstResponder else {
+                starView.isHidden = true
+                lineView.isHidden = true
+                return
+            }
             guard let range = tv.selectedTextRange else { return }
             let caret = tv.caretRect(for: range.start)
             let nsLen = (tv.text as NSString).length

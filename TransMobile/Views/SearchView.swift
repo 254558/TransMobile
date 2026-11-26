@@ -1,9 +1,29 @@
 import SwiftUI
+import Combine
 #if os(iOS)
 import UIKit
 #else
 import AppKit
 #endif
+
+private struct InputHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+private struct ScrollMetrics: Equatable {
+    var offset: CGFloat
+    var height: CGFloat
+}
+
+private struct ScrollMetricsKey: PreferenceKey {
+    static var defaultValue = ScrollMetrics(offset: 0, height: 0)
+    static func reduce(value: inout ScrollMetrics, nextValue: () -> ScrollMetrics) {
+        value = nextValue()
+    }
+}
 
 /// Typora 风格：上面是打字画布（光标闪烁、直接输入），
 /// 下面是自动搜索出的结果（词→词典，句→翻译）。
@@ -22,7 +42,16 @@ struct EditorView: View {
     @State private var pullDistance: CGFloat = 0
     @State private var waveTrigger = 0
     @State private var didCopyThisPull = false
-    @FocusState private var editorFocused: Bool
+    @State private var scrollOffset: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
+    @State private var inputBlockHeight: CGFloat = 0
+    @State private var viewportHeight: CGFloat = 0
+    @State private var isDragging = false
+    @State private var dragStartedAtTop = false
+    @State private var dragStartedAtBottom = false
+    #if os(iOS)
+    @State private var keyboardVisible = false
+    #endif
 
     /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
     private let minInterval: TimeInterval = 0.6
@@ -43,6 +72,35 @@ struct EditorView: View {
         case translation(TranslationResult)
     }
 
+    private var isAtTop: Bool { scrollOffset >= -24 }
+
+    /// 内容已经滚到底（内容不足一屏时视为一直在底部）
+    private var isAtBottom: Bool {
+        guard contentHeight > 0, viewportHeight > 0 else { return true }
+        let maxOffset = min(0, viewportHeight - contentHeight)
+        return scrollOffset <= maxOffset + 24
+    }
+
+    private func dismissKeyboard() {
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #else
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        #endif
+    }
+
+    /// 输入框长得快占满可见区时，让页面滚到输入框底部，保证正在打的那一行可见
+    private func scrollInputIntoViewIfNeeded(_ proxy: ScrollViewProxy) {
+        #if os(iOS)
+        guard keyboardVisible, viewportHeight > 0, inputBlockHeight > viewportHeight - 60 else { return }
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: 0.18)) {
+                proxy.scrollTo("inputBlock", anchor: .bottom)
+            }
+        }
+        #endif
+    }
+
     var body: some View {
         // 输入与结果放进同一个滚动视图：下拉时整页一起移动
         ScrollViewReader { proxy in
@@ -52,40 +110,84 @@ struct EditorView: View {
                     TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: inputHeight)
+                        .id("inputBlock")
                     #else
                     TerminalTextInput(text: $text, fontSize: 26)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .id("inputBlock")
+                        .background(
+                            GeometryReader { geo in
+                                Color.clear.preference(key: InputHeightKey.self, value: geo.size.height)
+                            }
+                        )
                     #endif
 
                     phaseView
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 18)
                         .contentShape(Rectangle())
-                        .onTapGesture { editorFocused = false }
+                        .onTapGesture { dismissKeyboard() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id("top")
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(
+                            key: ScrollMetricsKey.self,
+                            value: ScrollMetrics(
+                                offset: geo.frame(in: .named("scroll")).minY,
+                                height: geo.size.height
+                            )
+                        )
+                    }
+                )
             }
+            .coordinateSpace(name: "scroll")
             .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.never)   // 键盘只由「到底再上滑」或点结果收起
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { viewportHeight = geo.size.height }
+                        .onChange(of: geo.size.height) { _, h in viewportHeight = h }
+                }
+            )
+            .onPreferenceChange(ScrollMetricsKey.self) { m in
+                scrollOffset = m.offset
+                contentHeight = m.height
+            }
             #if os(iOS)
             .scrollBounceBehavior(.always, axes: .vertical)
-            // 下拉 = 复制英文（只用手势，不用系统刷新）
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                keyboardVisible = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                keyboardVisible = false
+            }
+            // 只有从顶部往下拉才复制；已经在底部再往上滑就收键盘
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8)
                     .onChanged { value in
-                        let d = max(0, value.translation.height)
-                        pullDistance = min(d, 140)
-                        // 拉到阈值就立刻复制，并让页面自己弹回去
-                        if d > Self.pullThreshold && !didCopyThisPull {
+                        if !isDragging {
+                            isDragging = true
+                            dragStartedAtTop = isAtTop
+                            dragStartedAtBottom = isAtBottom
+                        }
+                        let d = value.translation.height
+                        if dragStartedAtTop && d > Self.pullThreshold && !didCopyThisPull {
                             didCopyThisPull = true
                             Task { await pullToCopyWithFeedback() }
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
                                 proxy.scrollTo("top", anchor: .top)
                             }
                         }
+                        if dragStartedAtBottom && d < -60 && keyboardVisible {
+                            dragStartedAtBottom = false
+                            dismissKeyboard()
+                        }
                     }
                     .onEnded { _ in
+                        isDragging = false
                         pullDistance = 0
                         didCopyThisPull = false
                     }
@@ -100,8 +202,11 @@ struct EditorView: View {
                 handleLongPressDelete(oldValue, newValue)
                 scheduleSearch()
             }
-            .onAppear {
-                editorFocused = true  // 点进来就有光标闪烁
+            .onChange(of: inputBlockHeight) { _, _ in
+                scrollInputIntoViewIfNeeded(proxy)
+            }
+            .onChange(of: viewportHeight) { _, _ in
+                scrollInputIntoViewIfNeeded(proxy)
             }
         }
     }
@@ -321,7 +426,7 @@ struct ScrambleText: View {
         useEnglishFont ? PixelFont.english(fontSize) : PixelFont.font(fontSize)
     }
 
-    /// 逐字符着色：波纹扫过的字变紫
+    /// 逐字符着色：波纹扫过的字变紫；正文不隐藏，只有末尾 Copied! 随波前长出来
     private var attributedDisplay: AttributedString {
         var out = AttributedString()
         let baseCount = text.count
@@ -329,15 +434,16 @@ struct ScrambleText: View {
         for (i, ch) in display.enumerated() {
             var piece = AttributedString(String(ch))
             piece.font = font
-            // 波还没扫到的字符先隐藏，随波纹从中心「长出来」
             let dist = abs(Double(i) - center)
-            let visible = (waveRad == .infinity) || dist <= waveRad
-            if !visible {
-                piece.foregroundColor = .clear
-            } else if i >= baseCount {
-                piece.foregroundColor = Color.pxAmber    // 末尾 Copied：琥珀金
+            let swept = (waveRad == .infinity) || dist <= waveRad
+            if i >= baseCount {
+                // Copied! 后缀：波前扫到才出现，看起来是从中间长出来的
+                piece.foregroundColor = swept ? Color.pxAmber : .clear
+            } else if waveRunning {
+                // 正文一直都在：扫过的变紫，没扫到的保持原色
+                piece.foregroundColor = swept ? Color.pxPurple : color
             } else {
-                piece.foregroundColor = waveRunning ? Color.pxPurple : color
+                piece.foregroundColor = color
             }
             out += piece
         }
@@ -347,11 +453,12 @@ struct ScrambleText: View {
     // MARK: - 字符波纹（移植 ascii-glitch-vue 的 useASCIIShift）
 
     private static let wavePool = Array(".,·-─~+:;=*π┐┌┘┴┬╗╔╝╚╬╠╣╩╦║░▒▓█▄▀▌▐■!?&#$@0123456789*")
-    private static let waveDuration: Double = 1.6
-    private static let waveSpread: Double = 0.3
-    private static let waveThresh: Double = 5
+    private static let waveThresh: Double = 6
     private static let waveBuf: Double = 5
     private static let waveStepMs: UInt64 = 40      // 25fps
+    /// 波前速度（字/秒）：译文越长，波纹跑得越久，不会一闪而过
+    private static let waveCharsPerSecond: Double = 34
+    private static let waveMinDuration: Double = 1.0
 
     /// 复制指示：追加在译文末尾，跟着波纹一起扩散
     private static let copySuffix = " Copied!"
@@ -363,7 +470,9 @@ struct ScrambleText: View {
         guard !base.isEmpty else { return }
         let center = chars.count / 2
         let maxDist = Double(max(center, chars.count - 1 - center))
-        let steps = Int(Self.waveDuration / (Double(Self.waveStepMs) / 1000))
+        let revealTime = (maxDist + Self.waveBuf) / Self.waveCharsPerSecond
+        let duration = max(Self.waveMinDuration, revealTime + 0.25)
+        let steps = Int(duration / (Double(Self.waveStepMs) / 1000))
 
         waveTask = Task { @MainActor in
             waveRunning = true
@@ -371,8 +480,7 @@ struct ScrambleText: View {
             for step in 0...steps {
                 if Task.isCancelled { break }
                 let age = Double(step) * Double(Self.waveStepMs) / 1000
-                let prog = min(age / Self.waveDuration, 1)
-                let rad = prog * (maxDist + Self.waveBuf) / Self.waveSpread
+                let rad = age * Self.waveCharsPerSecond
 
                 var next = chars
                 var nextGlitch: Set<Int> = []
@@ -581,7 +689,10 @@ private struct TappableText: ViewModifier {
         var start = index, end = index
         while start > 0, !chars[start - 1].isWhitespace { start -= 1 }
         while end < chars.count - 1, !chars[end + 1].isWhitespace { end += 1 }
-        return String(chars[start...end]).trimmingCharacters(in: .punctuationCharacters)
+        let hit = String(chars[start...end]).trimmingCharacters(in: .punctuationCharacters)
+        // 中文是母语：中文不参与查词，只有英文词可点
+        guard !hit.unicodeScalars.contains(where: { $0.properties.isIdeographic }) else { return nil }
+        return hit
     }
 }
 
@@ -615,20 +726,29 @@ struct WordCard: View {
                     .crtText()
             }
             .buttonStyle(.plain)
-            // 音标一行（鱿鱼绿，点击发音）
-            if !result.phonetic.isEmpty {
+            // 音标 + 词性一行（点击发音）
+            if !result.phonetic.isEmpty || !result.pos.isEmpty {
                 Button {
                     speak()
                 } label: {
-                    Text(result.phonetic)
-                        .font(PixelFont.font(18))
-                        .foregroundColor(.pxSky)
+                    HStack(spacing: 10) {
+                        if !result.phonetic.isEmpty {
+                            Text(result.phonetic)
+                                .font(PixelFont.font(18))
+                                .foregroundColor(.pxSky)
+                        }
+                        if !result.pos.isEmpty {
+                            Text(result.pos)
+                                .font(PixelFont.font(18))
+                                .foregroundColor(.sgGreen)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 6)
             }
             if !result.meaning.isEmpty && !isChineseWord {
-                // 多条释义按 ①②③ 拆成独立段落，像 Markdown 列表；每条可点词
+                // 多条释义按 ①②③ 拆成独立段落，像 Markdown 列表；中文释义不参与查词
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(meaningItems(result.meaning).enumerated()), id: \.offset) { _, item in
                         Text(item)
@@ -636,9 +756,6 @@ struct WordCard: View {
                             .foregroundColor(.pxText)
                             .lineSpacing(7)
                             .crtText()
-                            .tappableText(item, fontSize: 22, lineSpacing: 7) { word in
-                                appendLookup(word)
-                            }
                     }
                 }
                 .padding(.top, 14)
@@ -658,9 +775,6 @@ struct WordCard: View {
                             .font(PixelFont.font(18))
                             .foregroundColor(.pxInk2)
                             .lineSpacing(5)
-                            .tappableText(result.exampleTranslation, fontSize: 18, lineSpacing: 5) { word in
-                                appendLookup(word)
-                            }
                     }
                 }
                 .padding(.top, 14)
@@ -732,6 +846,7 @@ struct WordCard: View {
     }
 }
 
+#if os(macOS)
 /// macOS：检测「两指下拉」——滚动视图越过顶部回弹超过阈值时触发
 struct MacPullDetector: ViewModifier {
     let threshold: CGFloat
@@ -758,3 +873,4 @@ struct MacPullDetector: ViewModifier {
         }
     }
 }
+#endif
