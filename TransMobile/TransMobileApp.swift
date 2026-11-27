@@ -35,7 +35,7 @@ struct RootView: View {
             Color.pxBg.ignoresSafeArea()
 
             EditorView(text: $inputText)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 4)
                 .padding(.vertical, 12)
             #if os(iOS)
                 .padding(.horizontal, 12)  // 手机上左右总计 28pt

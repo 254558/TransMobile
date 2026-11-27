@@ -1,5 +1,6 @@
 build/
 build-mac/
+build-tests/
 DerivedData/
 *.xcodeproj/xcuserdata/
 .DS_Store

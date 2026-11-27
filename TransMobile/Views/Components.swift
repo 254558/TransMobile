@@ -304,194 +304,6 @@ struct CopiedSparkles: View {
 
 // MARK: - 语法标注（手绘风，参考 rough-notation）
 
-struct GrammarSegment: Identifiable {
-    let id = UUID()
-    let kind: String
-    let rect: CGRect
-    let order: Int
-}
-
-enum GrammarSegments {
-    static func build(text: String, marks: [GrammarMark], width: CGFloat,
-                      fontSize: CGFloat, lineSpacing: CGFloat) -> [GrammarSegment] {
-        guard width > 0, !text.isEmpty, !marks.isEmpty else { return [] }
-        #if os(iOS)
-        let font = UIFont(name: PixelFont.postScriptName, size: fontSize)
-            ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        #else
-        let font = NSFont(name: PixelFont.postScriptName, size: fontSize)
-            ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        #endif
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = lineSpacing
-        let storage = NSTextStorage(string: text, attributes: [.font: font, .paragraphStyle: paragraph])
-        let layout = NSLayoutManager()
-        let container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
-        container.lineFragmentPadding = 0
-        layout.addTextContainer(container)
-        storage.addLayoutManager(layout)
-        layout.ensureLayout(for: container)
-
-        let ns = text as NSString
-        // 弯引号统一成直引号后再找，长度不变，range 仍可用于原文
-        let normalized = text.replacingOccurrences(of: "’", with: "'")
-        var resolved: [(kind: String, range: NSRange, order: Int)] = []
-        for (idx, mark) in marks.enumerated() {
-            guard !mark.text.isEmpty else { continue }
-            let raw = mark.text
-            var range = ns.range(of: raw)
-            if range.location == NSNotFound {
-                let normalizedMark = raw.replacingOccurrences(of: "’", with: "'")
-                range = (normalized as NSString).range(of: normalizedMark)
-            }
-            if range.location == NSNotFound {
-                range = ns.range(of: raw, options: .caseInsensitive)
-            }
-            if range.location == NSNotFound, mark.kind == "verb" {
-                // 模型偶尔把缩写展开（will grab vs 'll grab）：退到最后一个词
-                let words = raw.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "." })
-                if words.count > 1, let last = words.last {
-                    range = ns.range(of: String(last))
-                }
-            }
-            guard range.location != NSNotFound else { continue }
-
-            var adjusted = range
-            switch mark.kind {
-            case "connector":
-                // 只允许真正的引导词；整段从句裁成开头那个词
-                guard let len = Self.connectorPrefixLength(raw) else { continue }
-                adjusted.length = min(adjusted.length, len)
-            case "preposition":
-                // 必须以介词开头（排除 me、last year 这类误标）
-                guard Self.isPrepositionalPhrase(raw) else { continue }
-            case "verb":
-                // 去掉模型偶尔带上的主语代词（I'm sitting → 'm sitting）
-                if let prefix = Self.subjectPrefixLength(raw), prefix < adjusted.length {
-                    adjusted.location += prefix
-                    adjusted.length -= prefix
-                }
-            default:
-                break
-            }
-            guard adjusted.length > 0 else { continue }
-            resolved.append((mark.kind, adjusted, idx))
-        }
-
-        // 同一片文字不重复标：
-        // 1) 嵌套的介词短语只留最外层（on my way to work 里的 to work 不再单独标）
-        // 2) 介词短语里被误判成不定式的 "to ..." 不画方框
-        func contains(_ outer: NSRange, _ inner: NSRange) -> Bool {
-            outer.location <= inner.location && NSMaxRange(inner) <= NSMaxRange(outer)
-        }
-        let prepRanges = resolved.filter { $0.kind == "preposition" }.map { $0.range }
-        let kept = resolved.filter { item in
-            if item.kind == "preposition" {
-                return !prepRanges.contains { $0 != item.range && contains($0, item.range) }
-            }
-            if item.kind == "nonfinite", ns.substring(with: item.range).hasPrefix("to ") {
-                return !prepRanges.contains { contains($0, item.range) }
-            }
-            return true
-        }
-
-        var out: [GrammarSegment] = []
-        for item in kept {
-            let glyphRange = layout.glyphRange(forCharacterRange: item.range, actualCharacterRange: nil)
-            layout.enumerateEnclosingRects(forGlyphRange: glyphRange,
-                                           withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-                                           in: container) { rect, _ in
-                out.append(GrammarSegment(kind: item.kind, rect: rect, order: item.order))
-            }
-        }
-        return out.sorted {
-            $0.rect.minY == $1.rect.minY ? $0.rect.minX < $1.rect.minX : $0.rect.minY < $1.rect.minY
-        }
-    }
-
-    // MARK: 标注校验
-
-    /// 已知引导词/关系词（长的放前面，便于 "as soon as" 优先于 "as"）
-    private static let connectorWords: [String] = [
-        "even though", "as soon as", "as long as", "as far as", "as much as",
-        "in order that", "provided that", "supposing that", "assuming that",
-        "given that", "no matter", "rather than", "in case", "now that",
-        "even if", "so that", "such that",
-        "that", "which", "who", "whom", "whose", "why", "when", "where",
-        "whether", "because", "if", "although", "though", "while", "whilst",
-        "since", "as", "unless", "until", "till", "before", "after", "so",
-        "once", "whenever", "wherever", "whereas", "whereby", "however", "than", "lest"
-    ].sorted { $0.count > $1.count }
-
-    /// 返回开头的引导词长度（UTF-16），不是引导词就返回 nil
-    static func connectorPrefixLength(_ text: String) -> Int? {
-        let lower = text.lowercased()
-        for word in connectorWords {
-            guard lower.hasPrefix(word) else { continue }
-            let end = text.index(text.startIndex, offsetBy: word.count)
-            if end == text.endIndex { return word.utf16.count }
-            let next = text[end]
-            let boundary = next == " " || next == "\n" || next == "," || next == "." ||
-                           next == ";" || next == ":" || next == "!" || next == "?"
-            if boundary { return word.utf16.count }
-        }
-        return nil
-    }
-
-    private static let singleWordPrepositions: Set<String> = [
-        "in", "on", "at", "with", "by", "for", "of", "to", "from", "about",
-        "after", "before", "during", "through", "throughout", "into", "over",
-        "under", "between", "among", "across", "along", "around", "behind",
-        "below", "beneath", "beside", "besides", "beyond", "despite", "down",
-        "except", "inside", "near", "off", "onto", "outside", "past", "per",
-        "since", "toward", "towards", "until", "up", "upon", "within", "without",
-        "via", "opposite", "like", "plus", "than", "unlike", "including",
-        "excluding", "amid", "amidst", "atop", "barring", "concerning",
-        "considering", "given", "pending", "regarding", "versus", "worth",
-        "notwithstanding", "unto", "minus", "following", "save"
-    ]
-
-    private static let multiWordPrepositions: [String] = [
-        "because of", "due to", "thanks to", "according to", "instead of",
-        "next to", "out of", "ahead of", "apart from", "as for", "as to",
-        "in front of", "on top of", "in spite of", "regardless of",
-        "prior to", "close to", "along with", "together with", "up to",
-        "away from"
-    ]
-
-    /// 介词短语必须以介词开头；me、last year 这类不算
-    static func isPrepositionalPhrase(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        for p in multiWordPrepositions {
-            if lower == p || lower.hasPrefix(p + " ") { return true }
-        }
-        let first = lower.split(separator: " ", maxSplits: 1).first.map(String.init) ?? ""
-        return singleWordPrepositions.contains(first)
-    }
-
-    /// 谓语动词前误带主语代词时，返回要去掉的长度；I'm → 1，I am → 2
-    static func subjectPrefixLength(_ text: String) -> Int? {
-        let lower = text.lowercased()
-        for pronoun in ["you", "they", "she", "he", "we", "it", "i"] {
-            guard lower.hasPrefix(pronoun) else { continue }
-            let idx = text.index(text.startIndex, offsetBy: pronoun.count)
-            guard idx < text.endIndex else { continue }
-            let ch = text[idx]
-            if ch == " " {
-                let rest = text[text.index(after: idx)...]
-                guard !rest.isEmpty else { return nil }
-                return text.utf16.count - rest.utf16.count
-            }
-            if ch == "'" || ch == "’" {
-                let rest = text[idx...]
-                guard !rest.isEmpty else { return nil }
-                return text.utf16.count - rest.utf16.count
-            }
-        }
-        return nil
-    }
-}
-
 /// 手绘标注层：引导词=琥珀色块，谓语动词=绿圈，非谓语=紫框，介词短语=浅蓝下划线
 struct GrammarAnnotationsView: View {
     let segments: [GrammarSegment]
@@ -499,29 +311,47 @@ struct GrammarAnnotationsView: View {
     var progress: CGFloat = 1
     /// 画布上下多出来的空间（px）：椭圆会探出字形框，不留白会被裁掉
     var verticalInset: CGFloat = 0
+    /// 画布左右多出来的空间（px）：行首/行尾的圈和方框会画到文字外
+    var horizontalInset: CGFloat = 0
 
     var body: some View {
         Canvas { context, size in
             let p = max(0, min(1, progress))
             guard p > 0, !segments.isEmpty else { return }
-            var c = context
-            var clip = Path()
-            clip.addRect(CGRect(x: 0, y: 0, width: size.width * p + 2, height: size.height))
-            c.clip(to: clip)
-            // 画布比文字高出 inset，往下移，让文字坐标 0 对齐
-            c.translateBy(x: 0, y: verticalInset)
+            let slots = CGFloat((segments.map(\.order).max() ?? 0) + 1)
             for seg in segments {
+                // 按标注返回顺序一条条画出来，像手写批注，而不是整屏一起扫过
+                let start = CGFloat(seg.order) / slots
+                let local = min(1, max(0, (p - start) * slots))
+                guard local > 0 else { continue }
+                var c = context
+                // 每条标注从自己的左端向右揭开（画布左侧多出 horizontalInset）
+                // 椭圆半径本身有 ±8% 随机 + 笔触抖动，最右能比字框多出近 20pt；
+                // 只留 6pt 会把右半圈裁掉，看起来像被切了一块
+                let x0 = seg.rect.minX - 6
+                let x1 = seg.rect.maxX + 22
+                let reveal = max(0, horizontalInset + x0 + (x1 - x0) * local)
+                c.clip(to: Path(CGRect(x: 0, y: 0,
+                                       width: reveal,
+                                       height: size.height)))
+                // 画布比文字大出一圈，平移回来让文字坐标对齐
+                c.translateBy(x: horizontalInset, y: verticalInset)
                 var rng = RoughRNG(seed: seg.order * 131 + 17)
                 switch seg.kind {
-                case "connector": fillHighlight(&c, seg.rect, &rng)
-                case "verb": strokeCircle(&c, seg.rect, &rng)
-                case "nonfinite": strokeBox(&c, seg.rect, &rng)
-                case "preposition": strokeUnderline(&c, seg.rect, &rng)
+                case "connector": fillHighlight(&c, seg, &rng)
+                case "verb": strokeCircle(&c, seg, &rng)
+                case "nonfinite": strokeBox(&c, seg, &rng)
+                case "preposition": strokeUnderline(&c, seg, &rng)
                 default: break
                 }
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// 笔触粗细随字号微调：22pt 例句和 32pt 译文看起来一样重
+    private var strokeWidth: CGFloat {
+        max(1.5, min(2.0, fontSize * 0.06))
     }
 
     // MARK: 手绘笔触（rough.js / rough-notation 原版算法）
@@ -603,28 +433,37 @@ struct GrammarAnnotationsView: View {
         }
     }
 
-    private func strokeUnderline(_ c: inout GraphicsContext, _ rect: CGRect, _ rng: inout RoughRNG) {
-        let y = rect.minY + fontSize + 1
-        let x0 = rect.minX - 1
-        let x1 = rect.maxX + 1
+    /// 标注框的上下边界：基线 ± 字体 ascent/descent，再留 4–5pt 吸收手绘笔触的抖动
+    private func textBounds(_ seg: GrammarSegment) -> (top: CGFloat, bottom: CGFloat) {
+        (seg.baseline - seg.ascent - 4, seg.baseline + seg.descent + 5)
+    }
+
+    private func strokeUnderline(_ c: inout GraphicsContext, _ seg: GrammarSegment, _ rng: inout RoughRNG) {
+        // 落在降部之下：g/y/p 的尾巴不会被下划线穿过
+        let y = seg.baseline + seg.descent + 3
+        let x0 = seg.rect.minX - 1
+        let x1 = seg.rect.maxX + 1
         // rough-notation：iterations = 2，每轮一笔（single），一来一回
         for iteration in 0..<2 {
             let ltr = iteration % 2 == 0
             drawRoughLine(&c,
                           CGPoint(x: ltr ? x0 : x1, y: y),
                           CGPoint(x: ltr ? x1 : x0, y: y),
-                          color: .pxSky, width: 1.8,
+                          color: .pxSky, width: strokeWidth,
                           disableMultiStroke: true, rng: &rng)
         }
     }
 
     /// rough-notation 的 highlight：roughness 3 的粗线穿过文字中线，
     /// 线宽 = 0.95 × 字高，iterations = 2（一来一回），画在文字下方。
-    private func fillHighlight(_ c: inout GraphicsContext, _ rect: CGRect, _ rng: inout RoughRNG) {
-        let y = rect.minY + fontSize / 2
-        let x0 = rect.minX - 1
-        let x1 = rect.maxX + 1
-        let band = fontSize * 0.95
+    private func fillHighlight(_ c: inout GraphicsContext, _ seg: GrammarSegment, _ rng: inout RoughRNG) {
+        // 盖住升部到降部：h/t 的顶和 g/y 的尾巴都留在色块里
+        let top = seg.baseline - seg.ascent - 1.5
+        let bottom = seg.baseline + seg.descent + 2
+        let y = (top + bottom) / 2
+        let x0 = seg.rect.minX - 1
+        let x1 = seg.rect.maxX + 1
+        let band = bottom - top
         for iteration in 0..<2 {
             let ltr = iteration % 2 == 0
             for path in roughLinePaths(CGPoint(x: ltr ? x0 : x1, y: y),
@@ -682,6 +521,9 @@ struct GrammarAnnotationsView: View {
                                      y: pts[i + 1].y + (tightness * pts[i].y - tightness * pts[i + 2].y) / 6)
                     path.addCurve(to: pts[i + 1], control1: b1, control2: b2)
                 }
+                // rough.js 的椭圆靠首尾重叠收口；曲线只画到 pts[n-2]，
+                // 收口处可能留一道竖缝（看起来像右边被裁掉），这里显式闭合
+                path.closeSubpath()
             } else if n == 3 {
                 path.move(to: pts[1])
                 path.addCurve(to: pts[2], control1: pts[1], control2: pts[2])
@@ -696,31 +538,41 @@ struct GrammarAnnotationsView: View {
         return [first, second]
     }
 
-    private func strokeCircle(_ c: inout GraphicsContext, _ rect: CGRect, _ rng: inout RoughRNG) {
-        // rough-notation：padding 4，circle 用 "double" 参数（两圈），strokeWidth 1.8
-        let dx = rect.width / 2 + 4
-        let dy = fontSize / 2 + 4
-        for path in roughEllipsePaths(cx: rect.midX, cy: rect.minY + fontSize / 2,
+    private func strokeCircle(_ c: inout GraphicsContext, _ seg: GrammarSegment, _ rng: inout RoughRNG) {
+        // rough-notation：padding 4，circle 用 "double" 参数（两圈）
+        // 上下边界按字体度量来，椭圆底部不会切进 g/y 的尾巴
+        let bounds = textBounds(seg)
+        let dx = seg.rect.width / 2 + 4
+        let dy = (bounds.bottom - bounds.top) / 2
+        for path in roughEllipsePaths(cx: seg.rect.midX, cy: (bounds.top + bounds.bottom) / 2,
                                       width: dx * 2, height: dy * 2,
                                       roughness: 1.5, rng: &rng) {
-            c.stroke(path, with: .color(Color.sgGreen.opacity(0.9)), lineWidth: 1.8)
+            c.stroke(path, with: .color(Color.sgGreen.opacity(0.9)), lineWidth: strokeWidth)
         }
     }
 
-    private func strokeBox(_ c: inout GraphicsContext, _ rect: CGRect, _ rng: inout RoughRNG) {
-        let r = CGRect(x: rect.minX - 4, y: rect.minY + 1,
-                       width: rect.width + 8, height: fontSize + 2)
+    private func strokeBox(_ c: inout GraphicsContext, _ seg: GrammarSegment, _ rng: inout RoughRNG) {
+        let bounds = textBounds(seg)
+        let r = CGRect(x: seg.rect.minX - 4, y: bounds.top,
+                       width: seg.rect.width + 8, height: bounds.bottom - bounds.top)
         let color = Color.pxPurple
+        // 跨行时首段不画右边、末段不画左边：像一条框被换行打断，而不是两个独立的框
+        let first = seg.fragmentIndex == 0
+        let last = seg.fragmentIndex >= seg.fragmentCount - 1
         // rough-notation：box = 一个 rectangle，iterations = 2，每边一笔（single）
         for _ in 0..<2 {
             drawRoughLine(&c, CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
-                          color: color, width: 1.8, disableMultiStroke: true, rng: &rng)
-            drawRoughLine(&c, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY),
-                          color: color, width: 1.8, disableMultiStroke: true, rng: &rng)
+                          color: color, width: strokeWidth, disableMultiStroke: true, rng: &rng)
             drawRoughLine(&c, CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY),
-                          color: color, width: 1.8, disableMultiStroke: true, rng: &rng)
-            drawRoughLine(&c, CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.minX, y: r.minY),
-                          color: color, width: 1.8, disableMultiStroke: true, rng: &rng)
+                          color: color, width: strokeWidth, disableMultiStroke: true, rng: &rng)
+            if first {
+                drawRoughLine(&c, CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.minX, y: r.minY),
+                              color: color, width: strokeWidth, disableMultiStroke: true, rng: &rng)
+            }
+            if last {
+                drawRoughLine(&c, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY),
+                              color: color, width: strokeWidth, disableMultiStroke: true, rng: &rng)
+            }
         }
     }
 }
@@ -731,13 +583,17 @@ struct GrammarAnnotationsBackground: View {
     var fontSize: CGFloat = 32
     var progress: CGFloat = 1
     var inset: CGFloat = 10
+    /// 左右多出来的画布宽度：与 ScrollView 内容区的 12pt 内边距对应
+    var insetX: CGFloat = 12
 
     var body: some View {
         GeometryReader { geo in
             GrammarAnnotationsView(segments: segments,
                                    fontSize: fontSize,
                                    progress: progress,
-                                   verticalInset: inset)
+                                   verticalInset: inset,
+                                   horizontalInset: insetX)
+                // 横向由调用方的负 padding 撑开，画布跟着可用宽度走
                 .frame(width: geo.size.width, height: geo.size.height + inset * 2)
                 .offset(y: -inset)
         }

@@ -70,6 +70,7 @@ struct EditorView: View {
         case loading(QueryKind)
         case word(DictionaryResult)
         case translation(TranslationResult)
+        case failed(String, QueryKind)
     }
 
     private var isAtTop: Bool { scrollOffset >= -24 }
@@ -110,10 +111,12 @@ struct EditorView: View {
                     TerminalInput(text: $text, height: $inputHeight, fontSize: 26)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: inputHeight)
+                        .padding(.horizontal, 12)
                         .id("inputBlock")
                     #else
                     TerminalTextInput(text: $text, fontSize: 26)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
                         .id("inputBlock")
                         .background(
                             GeometryReader { geo in
@@ -124,6 +127,7 @@ struct EditorView: View {
 
                     phaseView
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
                         .padding(.top, 18)
                         .contentShape(Rectangle())
                         .onTapGesture { dismissKeyboard() }
@@ -239,6 +243,8 @@ struct EditorView: View {
             WordCard(result: result, clearTrigger: waveTrigger)
         case .translation(let result):
             ResultCard(result: result, waveTrigger: waveTrigger)
+        case .failed(let message, _):
+            RetryCard(message: message) { runSearch() }
         }
     }
 
@@ -277,37 +283,82 @@ struct EditorView: View {
         let kind = LanguageDetect.classify(input)
         // 已有翻译结果时静默刷新：不切 loading，保持结果视图身份，
         // 内容相同则完全不闪，内容变化才触发乱码解码
-        if !(kind == .sentence && lastTranslation != nil) {
+        var showingTranslation = false
+        if case .translation = phase { showingTranslation = true }
+        if !(kind == .sentence && showingTranslation && lastTranslation != nil) {
             withAnimation { phase = .loading(kind) }
         }
         searchTask = Task { @MainActor in
-            do {
-                switch kind {
-                case .word:
-                    let result = try await DeepSeekService.shared.lookup(input)
+            var attempt = 0
+            while true {
+                do {
+                    switch kind {
+                    case .word:
+                        let result = try await DeepSeekService.shared.lookup(input)
+                        guard !Task.isCancelled else { return }
+                        withAnimation { phase = .word(result) }
+                    case .sentence:
+                        let result = try await DeepSeekService.shared.translate(input)
+                        guard !Task.isCancelled else { return }
+                        lastTranslation = result
+                        withAnimation { phase = .translation(result) }
+                    }
+                    return
+                } catch is CancellationError {
+                    // 被新搜索取消：静默
+                    return
+                } catch let e as URLError where e.code == .cancelled {
+                    // 被新搜索取消：静默
+                    return
+                } catch {
                     guard !Task.isCancelled else { return }
-                    withAnimation { phase = .word(result) }
-                case .sentence:
-                    let result = try await DeepSeekService.shared.translate(input)
-                    guard !Task.isCancelled else { return }
-                    lastTranslation = result
-                    withAnimation { phase = .translation(result) }
-                }
-            } catch is CancellationError {
-                // 被新搜索取消：静默
-                return
-            } catch let e as URLError where e.code == .cancelled {
-                // 被新搜索取消：静默
-                return
-            } catch {
-                // 不弹错误卡：有旧结果保持旧结果，没有就显示加载状态
-                if let last = lastTranslation {
-                    withAnimation { phase = .translation(last) }
-                } else {
-                    withAnimation { phase = .loading(kind) }
+                    // 超时、断网、5xx 自动重试一次，其余直接给错误态
+                    if attempt < 1, Self.isTransient(error) {
+                        attempt += 1
+                        try? await Task.sleep(for: .milliseconds(800))
+                        guard !Task.isCancelled else { return }
+                        continue
+                    }
+                    // 有旧译文时保持旧结果；否则显示可重试的错误，不能一直转圈
+                    if case .sentence = kind, let last = lastTranslation {
+                        withAnimation { phase = .translation(last) }
+                    } else {
+                        withAnimation { phase = .failed(Self.friendlyError(error), kind) }
+                    }
+                    return
                 }
             }
         }
+    }
+
+    /// 网络抖动类错误值得自动重试一次
+    private static func isTransient(_ error: Error) -> Bool {
+        if let e = error as? DeepSeekError, case .badStatus(let code) = e {
+            return code == 429 || (500...599).contains(code)
+        }
+        if let e = error as? URLError {
+            switch e.code {
+            case .timedOut, .networkConnectionLost, .cannotConnectToHost,
+                 .cannotFindHost, .dnsLookupFailed, .notConnectedToInternet:
+                return true
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
+    private static func friendlyError(_ error: Error) -> String {
+        if let e = error as? DeepSeekError { return e.errorDescription ?? "出错了" }
+        if let e = error as? URLError {
+            switch e.code {
+            case .notConnectedToInternet: return "没有网络连接"
+            case .timedOut: return "请求超时"
+            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "连不上服务器"
+            default: return "网络开小差了"
+            }
+        }
+        return "出错了，稍后再试"
     }
 
     // MARK: - 下拉复制
@@ -648,6 +699,8 @@ struct ScrambleText: View {
                                              fontSize: fontSize,
                                              progress: grammarProgress,
                                              inset: Self.annotationInset)
+                    // 往左右各借 12pt 给圆圈/方框，不改变文字排版宽度
+                    .padding(.horizontal, -12)
             )
             .crtText()
             .tappableText(String(display), fontSize: fontSize, lineSpacing: Self.textLineSpacing,
@@ -771,8 +824,10 @@ struct ScrambleText: View {
 
     private func rebuildGrammar(width explicit: CGFloat? = nil) {
         let w = explicit ?? textWidth
+        // 译文用 VGA 字体时，标注排版也要用同一个字体量，否则基线会偏
         grammarSegments = GrammarSegments.build(text: text, marks: grammar, width: w,
-                                                fontSize: fontSize, lineSpacing: Self.textLineSpacing)
+                                                fontSize: fontSize, lineSpacing: Self.textLineSpacing,
+                                                fontName: fontName)
     }
 
     private func startGrammarIfReady() {
@@ -807,6 +862,34 @@ private struct LookupEntry: Identifiable {
     let id = UUID()
     let word: String
     var result: DictionaryResult?  // nil = 查询中
+}
+
+// MARK: - 请求失败（可重试）
+
+private struct RetryCard: View {
+    let message: String
+    let onRetry: () -> Void
+
+    var body: some View {
+        Button(action: onRetry) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Text("!")
+                        .foregroundColor(.sgRed)
+                    Text(message)
+                        .foregroundColor(.pxInk2)
+                }
+                Text("[ 点按重试 ]")
+                    .foregroundColor(.sgGreen)
+            }
+            .font(PixelFont.font(18))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .crtText()
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 8)
+    }
 }
 
 // MARK: - 点词检测（TextKit 命中测试）
@@ -925,6 +1008,7 @@ struct GrammarExampleText: View {
                                              fontSize: fontSize,
                                              progress: progress,
                                              inset: 8)
+                    .padding(.horizontal, -12)
             )
             .crtText()
             .tappableText(example, fontSize: fontSize, lineSpacing: spacing,
@@ -948,7 +1032,8 @@ struct GrammarExampleText: View {
     private func rebuild() {
         guard width > 0 else { return }
         segments = GrammarSegments.build(text: example, marks: marks, width: width,
-                                         fontSize: fontSize, lineSpacing: spacing)
+                                         fontSize: fontSize, lineSpacing: spacing,
+                                         fontName: PixelFont.postScriptName)
         guard !suppressed, !segments.isEmpty else { return }
         animTask?.cancel()
         progress = 0

@@ -46,6 +46,19 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: B9CMU8QK4A
         ENABLE_APP_SANDBOX: NO
+  TransMobileTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - TransMobileTests
+      - TransMobile/Models/GrammarSegments.swift
+      - TransMobile/Models/DictionaryResult.swift
+      - TransMobile/Models/JSONPayload.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zh.hi.trans.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
 schemes:
   TransMobile:
     build:
@@ -59,3 +72,10 @@ schemes:
         TransMac: all
     run:
       config: Debug
+  TransMobileTests:
+    build:
+      targets:
+        TransMobileTests: all
+    test:
+      targets:
+        - TransMobileTests
