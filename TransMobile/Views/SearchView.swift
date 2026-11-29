@@ -265,10 +265,10 @@ struct EditorView: View {
         }
     }
 
-    /// 和输入长度成比例的伪英文乱码，一眼假、不误导
+    /// 伪英文乱码：长度和输入的汉字数差不多，一眼假、不误导
     private static func garbage(for input: String) -> String {
         let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-        let target = min(max(input.count * 3, 16), 72)
+        let target = min(max(input.count, 8), 72)
         var out = ""
         while out.count < target {
             let n = Int.random(in: 2...6)
@@ -493,6 +493,7 @@ struct ResultCard: View {
             ScrambleText(text: draft ?? result.translation,
                          waveTrigger: waveTrigger,
                          preferShuffle: draft != nil,
+                         alwaysCascade: draft == nil,
                          onWordTap: draft == nil ? { word in
                 appendLookup(word)
             } : nil)
@@ -554,6 +555,8 @@ struct ScrambleText: View {
     var waveTrigger: Int = 0
     /// true 时任何文本变化都用徽章洗牌过渡（乱码占位用），不突然替换
     var preferShuffle: Bool = false
+    /// true 时任何文本变化都用逐字解码（乱码→正确翻译的最终解码用）
+    var alwaysCascade: Bool = false
     var onWordTap: ((String) -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -826,6 +829,24 @@ struct ScrambleText: View {
         // 减弱动态效果：直接落定，不跑乱码
         if reduceMotion {
             display = newChars
+            return
+        }
+
+        // 正确翻译的最终解码：永远逐字解码（长度变短也走 cascade）
+        if alwaysCascade {
+            var work = display
+            if work.count < newChars.count {
+                work.append(contentsOf: (0..<(newChars.count - work.count)).map { _ in Self.pool.randomElement()! })
+            } else if work.count > newChars.count {
+                work.removeLast(work.count - newChars.count)
+            }
+            display = work
+            let idxs = (0..<min(work.count, newChars.count)).filter { work[$0] != newChars[$0] }
+            guard !idxs.isEmpty else { return }
+            scrambleTask?.cancel()
+            scrambleTask = Task { @MainActor in
+                await runCascade(newChars, idxs)
+            }
             return
         }
 
