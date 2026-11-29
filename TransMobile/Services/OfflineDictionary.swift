@@ -3,12 +3,26 @@ import Foundation
 import CoreServices
 #endif
 
-/// 系统自带词典（完全离线、零成本）：DeepSeek 查词失败时的兜底。
-/// 仅 macOS——iOS SDK 不提供 DictionaryServices 的程序化接口。
-/// 释义内容取决于设备上下载过哪些系统词典；没装词典则返回 nil 走错误卡。
-#if os(macOS)
+/// DeepSeek 查词失败时的离线兜底：
+/// 1. 内置 ECDICT 精简词库（iPhone / Mac 都可用）
+/// 2. Mac 再补一层系统自带词典（DCSCopyTextDefinition）
+/// 都没有才走错误卡。
 enum OfflineDictionary {
     static func lookup(_ word: String) -> DictionaryResult? {
+        if let hit = ECDICTStore.shared.lookup(word) {
+            return hit
+        }
+        #if os(macOS)
+        if let dcs = systemDictionary(word) {
+            return dcs
+        }
+        #endif
+        return nil
+    }
+
+    #if os(macOS)
+    /// 系统自带词典：内容取决于设备上下载过哪些系统词典
+    private static func systemDictionary(_ word: String) -> DictionaryResult? {
         let term = word as CFString
         let range = CFRange(location: 0, length: CFStringGetLength(term))
         let raw = DCSCopyTextDefinition(nil, term, range)?.takeRetainedValue() as String?
@@ -31,5 +45,5 @@ enum OfflineDictionary {
             .replacingOccurrences(of: "&quot;", with: "\"")
             .replacingOccurrences(of: "&#39;", with: "'")
     }
+    #endif
 }
-#endif

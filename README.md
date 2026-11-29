@@ -59,6 +59,11 @@ iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老�
 - 依赖 [mlx-swift-examples](https://github.com/ml-explore/mlx-swift-examples)（SPM，revision 2.29.1），推理在设备 GPU 上完成
 - 模型在第一次翻译时自动下载（`Services/LocalTranslationService.swift`），优先走 `hf-mirror.com` 镜像、失败回退官方 HF；下载后存系统缓存目录，之后离线可用
 - 可用 defaults 覆盖模型：`defaults write com.zh.hi.trans.mac localModelRepo "mlx-community/<模型名>"`
+
+## 离线查词词库
+
+App 内置 [ECDICT](https://github.com/skywind3000/ECDICT) 精简词库（3.7 万常用词，3.2MB SQLite，含音标/释义）。
+查词优先走 DeepSeek（大白话释义 + 口语例句）；请求失败（断网/接口错误）时自动落到内置词库，iPhone / Mac 都可用，Mac 还会再补一层系统自带词典。
 - 生成参数：temperature 0.2、repetitionPenalty 1.05、maxTokens 320；输出会剥掉 `<think>` 块和包裹引号
 - 查词仍走 DeepSeek API（大白话释义 + 口语例句需要大模型；本地 1.5B 撑不起这个质量）
 
@@ -84,12 +89,15 @@ TransMobile/
     TranslationResult.swift / DictionaryResult.swift
   Services/
     LocalTranslationService.swift  设备端翻译（MLX）
+    OfflineDictionary.swift  查词离线兜底（ECDICT + 系统词典）
+    ECDICTStore.swift        内置词库查询（SQLite）
     DeepSeekService.swift    查词提示词、API、LRU 缓存
     LanguageDetect.swift     词/句分流、中英日判断
     AppConfig.swift          内置 Key / Keychain 覆盖
     SpeechService.swift      发音
+TransMobile/Resources/       ecdict-mini.sqlite 离线词库
 TransMobileTests/            JSON 解析等离线单测
-scripts/                     像素图、演示视频
+scripts/                     像素图、词库构建、演示视频
 ```
 
 ## 构建
@@ -123,6 +131,7 @@ xcodebuild test -project TransMobile.xcodeproj \
 - `scripts/gen_pixels.py` — 像素图标生成
 - `scripts/svg_to_png.py` — pixelarticons SVG → PNG 转换
 - `scripts/demo_video.swift` — 演示视频程序化生成
+- `scripts/build_ecdict_mini.py` — 从 ECDICT 完整 CSV 构建内置精简词库
 
 ## 致谢与许可
 

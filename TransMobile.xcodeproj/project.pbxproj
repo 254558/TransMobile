@@ -11,7 +11,9 @@
 		0DEAA825A37E4819AE29C368 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = F5FB556E6E0874F23E17E32F /* MLXLLM */; };
 		1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C177A3689BF5C7AC3FD039FF /* Assets.xcassets */; };
 		2A3366FB6BC976380C30ED13 /* PxPlus_IBM_VGA_8x16.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 05E9EEF5C33DB63362E29AAA /* PxPlus_IBM_VGA_8x16.ttf */; };
+		2AEF6FD37F296314736370FB /* ECDICTStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEA6581800F9AD37CC849B43 /* ECDICTStore.swift */; };
 		2C72BFC50936808E411BD353 /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
+		2D21BCD713E475DD20F2CF94 /* ECDICTStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEA6581800F9AD37CC849B43 /* ECDICTStore.swift */; };
 		36A9A27AAF37157A7E55A308 /* LocalTranslationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C52F4C81AA9981619ACBD156 /* LocalTranslationService.swift */; };
 		3AB9AA18B030E653E2B6ED29 /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */; };
 		44CDC412F790B27A09C398A4 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
@@ -25,6 +27,7 @@
 		67ADBDF3F2DBEBEC4EE1AD27 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D21078D138113D58DE5127A1 /* Theme.swift */; };
 		7447D236FADA0F8F231B2DCE /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */; };
 		7D994F4F2AD99B58BFEB70E0 /* TerminalInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA29AA95EFF422624532F95 /* TerminalInput.swift */; };
+		869CD85B01FF01C6C37C7AA7 /* ecdict-mini.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = 1D6C660BE429778B234E7125 /* ecdict-mini.sqlite */; };
 		88107FE880842B5DDDA46DAC /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73806FE83DE8D5DD5C3517C3 /* SearchView.swift */; };
 		8FD33A3572D2AD1C22B99F77 /* LanguageDetect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9E03A559480D3177776B25 /* LanguageDetect.swift */; };
 		932CDE962F3D06CE3594C1CA /* JSONPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692E030526DCCDDBC5DB235A /* JSONPayload.swift */; };
@@ -50,11 +53,13 @@
 		ED77C7BCFE124E7E0B3A5B92 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 49EF248F89768F9E19424A3F /* MLXLMCommon */; };
 		F30F5D59D7F199793759CDBC /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
 		F3A1C6753E681A038460B98E /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */; };
+		FC82976265CDD40223862284 /* ecdict-mini.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = 1D6C660BE429778B234E7125 /* ecdict-mini.sqlite */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		05E9EEF5C33DB63362E29AAA /* PxPlus_IBM_VGA_8x16.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = PxPlus_IBM_VGA_8x16.ttf; sourceTree = "<group>"; };
 		0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransMobileApp.swift; sourceTree = "<group>"; };
+		1D6C660BE429778B234E7125 /* ecdict-mini.sqlite */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ecdict-mini.sqlite"; sourceTree = "<group>"; };
 		402B2014217D9E2998BC3E0B /* TransMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TransMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		414CC75AF602F15160FD4043 /* TranslationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationResult.swift; sourceTree = "<group>"; };
 		4216EE5A5DF0C8BCE7E3A6B5 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
@@ -73,6 +78,7 @@
 		D21078D138113D58DE5127A1 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		D972110685BF3C86DEB45D84 /* TransMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TransMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E2E1D272039DE21213541197 /* TransMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TransMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EEA6581800F9AD37CC849B43 /* ECDICTStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECDICTStore.swift; sourceTree = "<group>"; };
 		EFA29AA95EFF422624532F95 /* TerminalInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalInput.swift; sourceTree = "<group>"; };
 		F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "fusion-pixel-12px-monospaced-zh_hans.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -156,6 +162,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		E1F62DCFE2E289265FCC96A5 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				1D6C660BE429778B234E7125 /* ecdict-mini.sqlite */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		F3BCA3FA4A12F2567B049F67 /* TransMobile */ = {
 			isa = PBXGroup;
 			children = (
@@ -164,6 +178,7 @@
 				0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */,
 				285AF8C81F66BDE830688148 /* Fonts */,
 				15932F5F793F6AAB00669D87 /* Models */,
+				E1F62DCFE2E289265FCC96A5 /* Resources */,
 				F8FCA5E4431265D84C38A1AD /* Services */,
 				6CE9DD97F690C539087C9BDB /* Views */,
 			);
@@ -175,6 +190,7 @@
 			children = (
 				42264303E9C28CF8BFC6256A /* AppConfig.swift */,
 				B4645C090A82F6CC7003E66B /* DeepSeekService.swift */,
+				EEA6581800F9AD37CC849B43 /* ECDICTStore.swift */,
 				8E9E03A559480D3177776B25 /* LanguageDetect.swift */,
 				C52F4C81AA9981619ACBD156 /* LocalTranslationService.swift */,
 				84CEEAC9BA4F93466EE7F354 /* OfflineDictionary.swift */,
@@ -296,6 +312,7 @@
 				4BC097D9C87BB0C884C262B4 /* Assets.xcassets in Resources */,
 				BC3A22068CE4D1C2A1462F14 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */,
 				2A3366FB6BC976380C30ED13 /* PxPlus_IBM_VGA_8x16.ttf in Resources */,
+				869CD85B01FF01C6C37C7AA7 /* ecdict-mini.sqlite in Resources */,
 				3AB9AA18B030E653E2B6ED29 /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -307,6 +324,7 @@
 				1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */,
 				CDF84F166A712D3F420C9BD8 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */,
 				A940FC316DE48F320A7BDBA9 /* PxPlus_IBM_VGA_8x16.ttf in Resources */,
+				FC82976265CDD40223862284 /* ecdict-mini.sqlite in Resources */,
 				64598775C6F7F51057022EAB /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -322,6 +340,7 @@
 				4EF32F673D96671AF05E6BA6 /* Components.swift in Sources */,
 				2C72BFC50936808E411BD353 /* DeepSeekService.swift in Sources */,
 				B0CF64014A0DCA1EBFC57965 /* DictionaryResult.swift in Sources */,
+				2AEF6FD37F296314736370FB /* ECDICTStore.swift in Sources */,
 				E09B50F043FA9105A41040B2 /* JSONPayload.swift in Sources */,
 				8FD33A3572D2AD1C22B99F77 /* LanguageDetect.swift in Sources */,
 				5EB0239CD8FEA3B2417E98D3 /* LocalTranslationService.swift in Sources */,
@@ -343,6 +362,7 @@
 				7447D236FADA0F8F231B2DCE /* Components.swift in Sources */,
 				DD6E7E2A1A8F9FDC4EF7CA8B /* DeepSeekService.swift in Sources */,
 				93F89714660664930A5A431F /* DictionaryResult.swift in Sources */,
+				2D21BCD713E475DD20F2CF94 /* ECDICTStore.swift in Sources */,
 				CCDECE6AE9B705E8AE18104D /* JSONPayload.swift in Sources */,
 				DDEBE25B622CAB6C15395E05 /* LanguageDetect.swift in Sources */,
 				36A9A27AAF37157A7E55A308 /* LocalTranslationService.swift in Sources */,
