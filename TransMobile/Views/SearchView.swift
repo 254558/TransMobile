@@ -429,19 +429,7 @@ struct ResultCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
-                DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
-                Spacer()
-                // 译文点读：跟读学习用
-                Button {
-                    SpeechService.speak(result.translation, english: result.targetLanguage == "en")
-                } label: {
-                    Text("[ 点读 ]")
-                        .font(PixelFont.font(14))
-                        .foregroundColor(.sgGreen.opacity(0.8))
-                }
-                .buttonStyle(.plain)
-            }
+            DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
             ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
                 appendLookup(word)
             })
