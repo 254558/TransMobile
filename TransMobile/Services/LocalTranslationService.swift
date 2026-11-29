@@ -120,6 +120,7 @@ actor LocalTranslationService {
 
     func translate(_ text: String) async throws -> TranslationResult {
         let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        NSLog("LocalModel: translate 输入「\(key.prefix(30))」")
         if let hit = cache[key] {
             touch(key)
             return hit
@@ -128,6 +129,10 @@ actor LocalTranslationService {
         // 串行门：上一句完整生成结束后才开始这一句（不做 token 中途取消）
         await gate.wait()
         defer { gate.signal() }
+        // 排队期间已被新输入取代：不占用 GPU，直接让位
+        if Task.isCancelled {
+            throw CancellationError()
+        }
 
         let container = try await getContainer()
         let source = LanguageDetect.source(of: text)

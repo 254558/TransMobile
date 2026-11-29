@@ -127,7 +127,7 @@ struct EditorView: View {
                         )
                     #endif
 
-                    phaseView
+                    resultArea
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12)
                         .padding(.top, 18)
@@ -241,21 +241,69 @@ struct EditorView: View {
     }
 
     // MARK: - 结果区
+    // 打字即响应：输入先给乱码占位（draft），真实结果在同一个 ResultCard 里
+    // 原地逐字解码替换——ScrambleText 实例不变是解码动画能衔接的关键。
+
+    @State private var draft: String?
+
+    private var activeResult: TranslationResult? {
+        if case .translation(let r) = phase { return r }
+        return nil
+    }
+
+    /// 界面是否在显示乱码占位（模型下载进度优先于乱码）
+    private var showingDraft: Bool {
+        draft != nil && modelStatus.message == nil
+    }
+
+    /// 界面上显示的结果是否就是当前输入（是则不需要乱码占位）
+    private func matchesDisplayedResult(_ input: String) -> Bool {
+        switch phase {
+        case .word(let result): return result.word == input
+        case .translation(let result): return result.original == input
+        default: return false
+        }
+    }
+
+    /// 和输入长度成比例的伪英文乱码，一眼假、不误导
+    private static func garbage(for input: String) -> String {
+        let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        let target = min(max(input.count * 3, 16), 72)
+        var out = ""
+        while out.count < target {
+            let n = Int.random(in: 2...6)
+            out += String((0..<n).map { _ in pool.randomElement()! }) + " "
+        }
+        return String(out.dropLast())
+    }
+
+    /// 没有真实结果时的占位结果：方向标签按输入推断
+    private var placeholderResult: TranslationResult {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return TranslationResult(
+            original: input, translation: draft ?? "",
+            sourceLanguage: LanguageDetect.source(of: input),
+            targetLanguage: LanguageDetect.target(of: input))
+    }
 
     @ViewBuilder
-    private var phaseView: some View {
-        switch phase {
-        case .idle:
-            EmptyView()
-        case .loading(let kind):
-            // 模型在下载时，把「翻译中」换成下载进度，避免看起来像卡死
-            LoadingDots(text: loadingText(kind))
-        case .word(let result):
-            WordCard(result: result)
-        case .translation(let result):
-            ResultCard(result: result, waveTrigger: waveTrigger)
-        case .failed(let message, _):
-            RetryCard(message: message) { runSearch() }
+    private var resultArea: some View {
+        if activeResult != nil || draft != nil {
+            ResultCard(result: activeResult ?? placeholderResult,
+                       waveTrigger: waveTrigger,
+                       draft: showingDraft ? draft : nil)
+        } else {
+            switch phase {
+            case .loading(let kind):
+                // 只在模型下载时露出（有乱码占位时乱码本身就是反馈）
+                LoadingDots(text: loadingText(kind))
+            case .word(let result):
+                WordCard(result: result)
+            case .failed(let message, _):
+                RetryCard(message: message) { runSearch() }
+            default:
+                EmptyView()
+            }
         }
     }
 
@@ -265,22 +313,29 @@ struct EditorView: View {
         trailingTask?.cancel()
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else {
+            draft = nil
             searchTask?.cancel()
             withAnimation { phase = .idle }
             return
         }
-        let elapsed = Date().timeIntervalSince(lastFiredAt)
-        if elapsed >= minInterval {
-            // 冷却期已过：立刻开搜
-            runSearch()
-        } else {
-            // 冷却期内：到点补一发（文本再变会重新安排）
-            let wait = minInterval - elapsed
-            trailingTask = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(wait))
+        // 输入即响应：立刻给一段乱码占位，真实结果好了在原地解码替换
+        if !matchesDisplayedResult(input) {
+            let g = Self.garbage(for: input)
+            NSLog("LocalModel: 乱码占位 「" + g.prefix(24) + "…」")
+            draft = g
+        }
+        // 停顿 ≥350ms 才真正开搜：打字过程中乱码占位就是反馈，
+        // 避免半句话的「错误翻译」闪进结果区
+        trailingTask?.cancel()
+        trailingTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            let elapsed = Date().timeIntervalSince(lastFiredAt)
+            if elapsed < minInterval {
+                try? await Task.sleep(for: .seconds(minInterval - elapsed))
                 guard !Task.isCancelled else { return }
-                runSearch()
             }
+            runSearch()
         }
     }
 
@@ -308,6 +363,7 @@ struct EditorView: View {
                         do {
                             let result = try await DeepSeekService.shared.lookup(input)
                             guard !Task.isCancelled else { return }
+                            draft = nil
                             withAnimation { phase = .word(result) }
                         } catch is CancellationError {
                             return
@@ -329,6 +385,7 @@ struct EditorView: View {
                         let result = try await LocalTranslationService.shared.translate(input)
                         guard !Task.isCancelled else { return }
                         lastTranslation = result
+                        draft = nil
                         withAnimation { phase = .translation(result) }
                     }
                     return
@@ -348,6 +405,7 @@ struct EditorView: View {
                         continue
                     }
                     // 有旧译文时保持旧结果；否则显示可重试的错误，不能一直转圈
+                    draft = nil
                     if case .sentence = kind, let last = lastTranslation {
                         withAnimation { phase = .translation(last) }
                     } else {
@@ -424,19 +482,25 @@ struct EditorView: View {
 struct ResultCard: View {
     let result: TranslationResult
     var waveTrigger: Int = 0
+    /// 非 nil 时显示乱码占位（打字即响应），真实结果好了在同一个 ScrambleText 里原地解码
+    var draft: String? = nil
 
     @State private var lookups: [LookupEntry] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
-            ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
+            ScrambleText(text: draft ?? result.translation,
+                         waveTrigger: waveTrigger,
+                         onWordTap: draft == nil ? { word in
                 appendLookup(word)
-            })
-            // 点过的单词逐个追加（缩进像 markdown 定义列表）
-            ForEach(lookups) { entry in
-                lookupSection(entry)
-                    .padding(.leading, 20)
+            } : nil)
+            // 点过的单词逐个追加（缩进像 markdown 定义列表）；乱码阶段不显示
+            if draft == nil {
+                ForEach(lookups) { entry in
+                    lookupSection(entry)
+                        .padding(.leading, 20)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
