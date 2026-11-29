@@ -360,6 +360,14 @@ struct EditorView: View {
                 do {
                     switch kind {
                     case .word:
+                        // 查词优先内置词库：3.7 万常用词完全离线、零费用
+                        if let local = ECDICTStore.shared.lookup(input) {
+                            guard !Task.isCancelled else { return }
+                            draft = nil
+                            withAnimation { phase = .word(local) }
+                            return
+                        }
+                        // 词库未收录的生僻词才联网查
                         do {
                             let result = try await DeepSeekService.shared.lookup(input)
                             guard !Task.isCancelled else { return }
