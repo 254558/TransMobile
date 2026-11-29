@@ -5,6 +5,10 @@ options:
     iOS: "17.0"
     macOS: "14.0"
   createIntermediateGroups: true
+packages:
+  MLXSwiftExamples:
+    url: https://github.com/ml-explore/mlx-swift-examples.git
+    revision: 2.29.1
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -14,6 +18,9 @@ targets:
     platform: iOS
     sources:
       - TransMobile
+    dependencies:
+      - package: MLXSwiftExamples
+        products: [MLXLLM, MLXLMCommon]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zh.hi.trans.ios
@@ -32,6 +39,9 @@ targets:
     platform: macOS
     sources:
       - TransMobile
+    dependencies:
+      - package: MLXSwiftExamples
+        products: [MLXLLM, MLXLMCommon]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zh.hi.trans.mac
@@ -51,7 +61,6 @@ targets:
     platform: macOS
     sources:
       - TransMobileTests
-      - TransMobile/Models/GrammarSegments.swift
       - TransMobile/Models/DictionaryResult.swift
       - TransMobile/Models/JSONPayload.swift
     settings:
