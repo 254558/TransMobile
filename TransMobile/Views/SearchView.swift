@@ -834,14 +834,17 @@ struct ScrambleText: View {
 
         // 正确翻译的最终解码：永远逐字解码（长度变短也走 cascade）
         if alwaysCascade {
-            var work = display
-            if work.count < newChars.count {
-                work.append(contentsOf: (0..<(newChars.count - work.count)).map { _ in Self.pool.randomElement()! })
-            } else if work.count > newChars.count {
-                work.removeLast(work.count - newChars.count)
+            // 占位乱码直接按真译文的排版生成：字母随机替换、空格和标点保持原位——
+            // 解码期间行宽和最终结果完全一致，不会出现「单词后面大片空白、
+            // 乱码被整块挤到下一行」的折行跳动
+            let cjkPool = Array("的一是不了在人有我这中来到上大为和个")
+            let work: [Character] = newChars.map { ch in
+                guard ch.isLetter || ch.isNumber else { return ch }
+                let isCJK = ch.unicodeScalars.first.map { $0.properties.isIdeographic } ?? false
+                return isCJK ? cjkPool.randomElement()! : Self.pool.randomElement()!
             }
             display = work
-            let idxs = (0..<min(work.count, newChars.count)).filter { work[$0] != newChars[$0] }
+            let idxs = work.indices.filter { work[$0] != newChars[$0] }
             guard !idxs.isEmpty else { return }
             scrambleTask?.cancel()
             scrambleTask = Task { @MainActor in
