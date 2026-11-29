@@ -12,7 +12,7 @@ final class LocalModelStatus: ObservableObject {
     @Published var message: String?
 }
 
-/// 设备端本地翻译：MLX 跑小型开源模型（默认 iPhone 用 Qwen3-1.7B、Mac 用 Qwen3-4B-Instruct-2507，4bit）。
+/// 设备端本地翻译：MLX 跑小型开源模型（iPhone / Mac 同款：Qwen3-4B-Instruct-2507，4bit）。
 /// 句子翻译常规路径走这里，省 DeepSeek 调用；查词仍走 DeepSeek API。
 /// 模型第一次使用时按需下载（国内优先走 hf-mirror，失败回退官方 HF）。
 ///
@@ -33,16 +33,19 @@ actor LocalTranslationService {
     private var cacheOrder: [String] = []
     private let cacheLimit = 16
 
+    /// 生成串行门：同一时间只跑一个生成，且**绝不在 token 中途取消**。
+    /// iOS 上中途取消会触发 Metal 断言（addCompletedHandler after commit）直接闪退；
+    /// 单句生成不到 1 秒，排队等它跑完再开始下一句即可。
+    private let gate = AsyncSemaphore(value: 1)
+    private var isGenerating = false
+    private var pendingUnload = false
+
     /// 平台默认模型：可用 defaults localModelRepo 覆盖
     private var modelRepo: String {
         if let saved = UserDefaults.standard.string(forKey: "localModelRepo"), !saved.isEmpty {
             return saved
         }
-        #if os(macOS)
         return "mlx-community/Qwen3-4B-Instruct-2507-4bit"
-        #else
-        return "mlx-community/Qwen3-1.7B-4bit"
-        #endif
     }
 
     // MARK: 目录
@@ -98,7 +101,17 @@ actor LocalTranslationService {
 
     /// 退后台释放权重：~1GB 常驻内存容易被系统杀进程。
     /// 回前台首次翻译会自动重新加载（配合预热无感）。
+    /// 正在生成时先记下，等生成完整结束后再卸——后台动 Metal 会闪退。
     func unload() {
+        if isGenerating {
+            pendingUnload = true
+            NSLog("LocalModel: 生成中，结束后再卸载")
+            return
+        }
+        performUnload()
+    }
+
+    private func performUnload() {
         guard case .loaded = state else { return }
         state = .idle
         MLX.GPU.clearCache()
@@ -111,6 +124,10 @@ actor LocalTranslationService {
             touch(key)
             return hit
         }
+
+        // 串行门：上一句完整生成结束后才开始这一句（不做 token 中途取消）
+        await gate.wait()
+        defer { gate.signal() }
 
         let container = try await getContainer()
         let source = LanguageDetect.source(of: text)
@@ -131,20 +148,29 @@ actor LocalTranslationService {
 
         let chat: [Chat.Message] = [.system(system), .user(text)]
 
+        isGenerating = true
+        defer {
+            isGenerating = false
+            if pendingUnload {
+                pendingUnload = false
+                performUnload()
+            }
+        }
+
         let output: String = try await container.perform { (context: ModelContext) in
             let userInput = UserInput(chat: chat, processing: .init())
             let lmInput = try await context.processor.prepare(input: userInput)
             let parameters = GenerateParameters(
                 maxTokens: 320, temperature: 0.2, repetitionPenalty: 1.05)
             var tokens: [Int] = []
+            // 注意：这里绝不响应 Task 取消——iOS 上中途取消会触发 Metal 断言闪退。
+            // 被新输入取代的旧生成会自然跑完，调用方看到 isCancelled 自己丢弃结果。
             let info = try MLXLMCommon.generate(
                 input: lmInput, parameters: parameters, context: context
             ) { token -> GenerateDisposition in
-                if Task.isCancelled { return .stop }
                 tokens.append(token)
                 return .more
             }
-            guard !Task.isCancelled else { throw CancellationError() }
             NSLog("LocalModel: 翻译完成 输入 %d tok（%.2fs）｜ 输出 %d tok（%.2fs，%.1f tok/s）",
                   info.promptTokenCount, info.promptTime,
                   info.generationTokenCount, info.generateTime, info.tokensPerSecond)
@@ -267,6 +293,51 @@ actor LocalTranslationService {
         touch(key)
         if cacheOrder.count > cacheLimit {
             cache[cacheOrder.removeFirst()] = nil
+        }
+    }
+}
+
+/// 异步信号量：限制同时进入临界区的任务数（生成串行化用）。
+/// 用 class + NSLock 而不是 struct——actor 里无法 await 调用 mutating 隔离方法。
+final class AsyncSemaphore {
+    private let lock = NSLock()
+    private var count: Int
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(value: Int) {
+        count = value
+    }
+
+    func wait() async {
+        lock.lock()
+        if count > 0 {
+            count -= 1
+            lock.unlock()
+            return
+        }
+        lock.unlock()
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if count > 0 {
+                // 等待期间令牌被 signal 补上了，直接消费
+                count -= 1
+                lock.unlock()
+                c.resume()
+                return
+            }
+            waiters.append(c)
+            lock.unlock()
+        }
+    }
+
+    func signal() {
+        lock.lock()
+        defer { lock.unlock() }
+        if !waiters.isEmpty {
+            // 把令牌直接交给下一个等待者
+            waiters.removeFirst().resume()
+        } else {
+            count += 1
         }
     }
 }

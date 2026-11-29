@@ -21,6 +21,10 @@ targets:
     dependencies:
       - package: MLXSwiftExamples
         products: [MLXLLM, MLXLMCommon]
+    entitlements:
+      path: TransMobile/TransMobile.entitlements
+      properties:
+        com.apple.developer.kernel.increased-memory-limit: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zh.hi.trans.ios

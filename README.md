@@ -51,11 +51,11 @@ iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老�
 
 ## 本地翻译模型
 
-| 平台 | 默认模型 | 体积 |
+| 设备 | 默认模型 | 体积 |
 | --- | --- | --- |
-| iPhone | `mlx-community/Qwen3-1.7B-4bit` | ~1.1GB |
-| Mac | `mlx-community/Qwen3-4B-Instruct-2507-4bit` | ~2.4GB |
+| iPhone 16（16GB 内存机型） | `mlx-community/Qwen3-4B-Instruct-2507-4bit` | ~2.4GB |
 
+- iPhone 端启用了 Increased Memory Limit entitlement 才能装载 2.4GB 权重
 - 依赖 [mlx-swift-examples](https://github.com/ml-explore/mlx-swift-examples)（SPM，revision 2.29.1），推理在设备 GPU 上完成
 - 模型在第一次翻译时自动下载（`Services/LocalTranslationService.swift`），优先走 `hf-mirror.com` 镜像、失败回退官方 HF；下载后存系统缓存目录，之后离线可用
 - 可用 defaults 覆盖模型：`defaults write com.zh.hi.trans.mac localModelRepo "mlx-community/<模型名>"`
