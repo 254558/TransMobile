@@ -196,6 +196,7 @@ struct CurvedMatrixLoader: View {
 
                 switch state {
                 case "searching":
+                    // 亮底 + 暗色游标扫过：瓦片常亮，游标经过时从亮到暗
                     let path: [[Double]] = [[4.5, 3.5], [3.5, 4.5], [2.5, 3.5], [4.5, 1.5], [3.5, 2.5],
                                             [1.5, 4.5], [0.5, 3.5], [0.5, 1.5], [1.5, 2.5], [2.5, 1.5]]
                     let s = t * 1.5
@@ -206,7 +207,7 @@ struct CurvedMatrixLoader: View {
                     let px = path[i][0] + (path[j][0] - path[i][0]) * f
                     let py = path[i][1] + (path[j][1] - path[i][1]) * f
                     let q2 = (gx - px) * (gx - px) + (gy0 - py) * (gy0 - py)
-                    return 0.14 + 0.86 * exp(-q2)
+                    return max(0.12, 0.92 * (1 - 0.88 * exp(-q2 / 1.2)))
                 case "generating":
                     let w = 0.5 + 0.5 * sin(t * 2.8 - gy0 * 1.25 + gx * 0.22)
                     let sm = w * w * (3 - 2 * w)
