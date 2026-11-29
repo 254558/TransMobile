@@ -923,7 +923,8 @@ struct ScrambleText: View {
         var dudEnds: [Int: Int] = [:]
         var tick = 0
         while !Task.isCancelled, preferShuffle, !reduceMotion, !display.isEmpty {
-            try? await Task.sleep(for: .milliseconds(200))
+            // 110ms/帧：翻滚更密，等待观感更"在动"、不显得卡
+            try? await Task.sleep(for: .milliseconds(110))
             if Task.isCancelled || !preferShuffle || reduceMotion { break }
             tick += 1
             var next = display
@@ -938,17 +939,17 @@ struct ScrambleText: View {
             // 存续期内的 dud：40% 概率换一个噪声字符（原版是每帧 28%）
             for pos in dudEnds.keys {
                 if next.indices.contains(pos), next[pos] != " ",
-                   Double.random(in: 0...1) < 0.4 {
+                   Double.random(in: 0...1) < 0.5 {
                     next[pos] = Self.dudPool.randomElement()!
                 }
             }
             // 随机点燃 2–4 个新的 dud
             let candidates = next.indices.filter { next[$0] != " " && dudEnds[$0] == nil }
-            let n = min(Int.random(in: 2...4), candidates.count)
+            let n = min(Int.random(in: 3...6), candidates.count)
             for _ in 0..<n {
                 guard let pos = candidates.randomElement() else { break }
                 next[pos] = Self.dudPool.randomElement()!
-                dudEnds[pos] = tick + Int.random(in: 1...3)
+                dudEnds[pos] = tick + Int.random(in: 2...4)
             }
             display = next
         }
