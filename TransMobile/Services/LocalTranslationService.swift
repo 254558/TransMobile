@@ -3,6 +3,14 @@ import Hub
 import MLXLMCommon
 import MLXLLM
 
+/// 本地模型的下载/加载状态，给界面显示「下载模型 45%」用。
+/// nil = 空闲（模型已就绪或还没开始）。
+@MainActor
+final class LocalModelStatus: ObservableObject {
+    static let shared = LocalModelStatus()
+    @Published var message: String?
+}
+
 /// 设备端本地翻译：MLX 跑小型开源模型（默认 iPhone 用 Qwen2.5-1.5B、Mac 用 Qwen3-4B，4bit）。
 /// 句子翻译常规路径走这里，省 DeepSeek 调用；查词仍走 DeepSeek API。
 /// 模型第一次使用时按需下载（国内优先走 hf-mirror，失败回退官方 HF），下载后常驻缓存目录。
@@ -103,36 +111,51 @@ actor LocalTranslationService {
             do {
                 let container = try await task.value
                 state = .loaded(container)
+                await MainActor.run { LocalModelStatus.shared.message = nil }
                 NSLog("LocalModel: \(repo) 就绪")
                 return container
             } catch {
                 state = .idle   // 允许下次重试
+                await MainActor.run { LocalModelStatus.shared.message = nil }
                 throw error
             }
         }
     }
 
     private static func loadContainer(repo: String) async throws -> ModelContainer {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        /// 进度上报：UI 显示「下载模型 xx%」；传空字符串表示结束
+        func report(_ text: String) {
+            Task { @MainActor in
+                LocalModelStatus.shared.message = text.isEmpty ? nil : text
+            }
+        }
+
+    let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
         // 国内直连 HF 不稳：先试 hf-mirror，同一个缓存目录，失败再回官方源。
         // 注意：hf-mirror 对部分仓库（如 mlx-community）直接 308 重定向回官方，
         // swift-transformers 会因重定向链丢 X-Repo-Commit 头而报 invalidMetadataError，
         // 所以下面的回退不是异常兜底，而是常规路径的一部分（失败只多花约 1 秒）。
         let mirror = HubApi(downloadBase: base, endpoint: "https://hf-mirror.com")
         do {
-            return try await LLMModelFactory.shared.loadContainer(
+            report("下载翻译模型（镜像）…")
+            let container = try await LLMModelFactory.shared.loadContainer(
                 hub: mirror, configuration: ModelConfiguration(id: repo)
             ) { progress in
-                NSLog("LocalModel: 镜像下载 \(Int(progress.fractionCompleted * 100))%%")
+                report("下载翻译模型 \(Int(progress.fractionCompleted * 100))%")
             }
+            report("")
+            return container
         } catch {
             NSLog("LocalModel: 镜像加载失败，回退官方 HF —— \(error)")
+            report("下载翻译模型 0%")
             let hub = HubApi(downloadBase: base)
-            return try await LLMModelFactory.shared.loadContainer(
+            let container = try await LLMModelFactory.shared.loadContainer(
                 hub: hub, configuration: ModelConfiguration(id: repo)
             ) { progress in
-                NSLog("LocalModel: 官方源下载 \(Int(progress.fractionCompleted * 100))%%")
+                report("下载翻译模型 \(Int(progress.fractionCompleted * 100))%（首次约 1GB，请耐心等待）")
             }
+            report("")
+            return container
         }
     }
 

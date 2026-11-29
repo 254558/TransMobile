@@ -49,6 +49,8 @@ struct EditorView: View {
     @State private var isDragging = false
     @State private var dragStartedAtTop = false
     @State private var dragStartedAtBottom = false
+    /// 本地模型下载进度（首次使用时下载 ~1GB）
+    @ObservedObject private var modelStatus = LocalModelStatus.shared
     #if os(iOS)
     @State private var keyboardVisible = false
     #endif
@@ -215,6 +217,14 @@ struct EditorView: View {
         }
     }
 
+    /// 本地模型正在下载时优先显示下载进度
+    private func loadingText(_ kind: QueryKind) -> String {
+        if let message = modelStatus.message, kind == .sentence {
+            return message
+        }
+        return kind == .word ? "查询中" : "翻译中"
+    }
+
     /// 长按退格 → 全部清空（靠检测系统自动连删的速度来判定）
     private func handleLongPressDelete(_ oldValue: String, _ newValue: String) {
         guard newValue.count < oldValue.count else {
@@ -238,7 +248,8 @@ struct EditorView: View {
         case .idle:
             EmptyView()
         case .loading(let kind):
-            LoadingDots(text: kind == .word ? "查询中" : "翻译中")
+            // 模型在下载时，把「翻译中」换成下载进度，避免看起来像卡死
+            LoadingDots(text: loadingText(kind))
         case .word(let result):
             WordCard(result: result)
         case .translation(let result):
