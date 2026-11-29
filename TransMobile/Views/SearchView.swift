@@ -429,7 +429,19 @@ struct ResultCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
+            HStack(alignment: .center) {
+                DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
+                Spacer()
+                // 译文点读：跟读学习用
+                Button {
+                    SpeechService.speak(result.translation, english: result.targetLanguage == "en")
+                } label: {
+                    Text("[ 点读 ]")
+                        .font(PixelFont.font(14))
+                        .foregroundColor(.sgGreen.opacity(0.8))
+                }
+                .buttonStyle(.plain)
+            }
             ScrambleText(text: result.translation, waveTrigger: waveTrigger, onWordTap: { word in
                 appendLookup(word)
             })
@@ -489,6 +501,7 @@ struct ScrambleText: View {
     var waveTrigger: Int = 0
     var onWordTap: ((String) -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var display: [Character] = []
     @State private var scrambleTask: Task<Void, Never>?
     @State private var glitched: Set<Int> = []
@@ -580,10 +593,21 @@ struct ScrambleText: View {
     private static let textLineSpacing: CGFloat = 12
 
     private func runWave() {
-        waveTask?.cancel()
         let base = Array(text)
         let chars = base + Array(Self.copySuffix)
         guard !base.isEmpty else { return }
+
+        // 减弱动态效果：不跑波纹，Copied! 直接出现
+        if reduceMotion {
+            charCenters = Self.characterCenters(for: String(chars), width: textWidth,
+                                                fontSize: fontSize, useEnglishFont: useEnglishFont,
+                                                lineSpacing: Self.textLineSpacing)
+            display = chars
+            waveRunning = true
+            waveRad = .infinity
+            return
+        }
+        waveTask?.cancel()
 
         // 按当前排版算出每个字符的中心点（含 Copied! 后缀）
         let centers = Self.characterCenters(for: String(chars), width: textWidth,
@@ -734,6 +758,12 @@ struct ScrambleText: View {
         waveRad = .infinity
         glitched = []
         let newChars = Array(newText)
+
+        // 减弱动态效果：直接落定，不跑乱码
+        if reduceMotion {
+            display = newChars
+            return
+        }
 
         // 长度变短：直接截断
         if display.count > newChars.count {

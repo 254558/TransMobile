@@ -29,6 +29,7 @@ struct TransMobileApp: App {
 struct RootView: View {
     @State private var inputText = ""
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -45,7 +46,7 @@ struct RootView: View {
             #endif
 
             // 玻璃层：竖栅格 + 扫描线 + 闪烁 + 像素暗角
-            TVScanlines()
+            TVScanlines(animated: !reduceMotion)
             CRTVignette()
         }
         .frame(minWidth: 420, idealWidth: 560, minHeight: 480, idealHeight: 760)

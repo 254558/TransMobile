@@ -215,7 +215,9 @@ actor LocalTranslationService {
         // 注意：hf-mirror 对部分仓库（如 mlx-community）直接 308 重定向回官方，
         // swift-transformers 会因重定向链丢 X-Repo-Commit 头而报 invalidMetadataError，
         // 所以下面的回退不是异常兜底，而是常规路径的一部分（失败只多花约 1 秒）。
-        let mirror = HubApi(downloadBase: base, endpoint: "https://hf-mirror.com")
+        // background session：退后台/锁屏下载不会被挂起（系统层续跑）
+        let mirror = HubApi(downloadBase: base, endpoint: "https://hf-mirror.com",
+                            useBackgroundSession: true)
         do {
             report("下载翻译模型（镜像）…")
             let container = try await LLMModelFactory.shared.loadContainer(
@@ -228,7 +230,7 @@ actor LocalTranslationService {
         } catch {
             NSLog("LocalModel: 镜像加载失败，回退官方 HF —— \(error)")
             report("下载翻译模型 0%（首次约 1GB，Wi-Fi 下请耐心等待）")
-            let hub = HubApi(downloadBase: base)
+            let hub = HubApi(downloadBase: base, useBackgroundSession: true)
             let container = try await LLMModelFactory.shared.loadContainer(
                 hub: hub, configuration: ModelConfiguration(id: repo)
             ) { progress in

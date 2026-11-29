@@ -5,8 +5,10 @@ import SwiftUI
 // 扫描线 300 线、厚度 0.68、暗化到 38%、向上缓慢滚动（速度 0.8）
 
 struct TVScanlines: View {
-    /// 非 nil 时渲染静态的一帧（用于 PDF 导出）
+    /// 非 nil 时渲染静态的一帧（用于 PDF 导出 / Reduce Motion）
     var staticTime: Double? = nil
+    /// false 时只渲染静态一帧（减弱动态效果），不跑 TimelineView
+    var animated: Bool = true
     var count: Double = 300.0       // 扫描线数量
     var thickness: Double = 0.68    // thicknessFactor = mix(0.05, 0.95, 0.7)
     var intensity: Double = 0.6
@@ -23,10 +25,11 @@ struct TVScanlines: View {
 
     var body: some View {
         Group {
-            if let t = staticTime {
+            if let t = staticTime ?? (animated ? nil : 0.0) {
                 canvas(at: t)
             } else {
-                TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { context in
+                // 15fps：滚动很慢，视觉无差，省一半重绘
+                TimelineView(.periodic(from: .now, by: 1.0 / 15.0)) { context in
                     canvas(at: context.date.timeIntervalSinceReferenceDate)
                 }
             }
@@ -158,13 +161,22 @@ extension View {
 struct DotMatrixLoader: View {
     var size: CGFloat = 16
     var color: Color = .sgGreen
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let cells = 5
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            Canvas { ctx, _ in
+        if reduceMotion {
+            dots(at: 0)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                dots(at: context.date.timeIntervalSinceReferenceDate)
+            }
+        }
+    }
+
+    private func dots(at t: Double) -> some View {
+        return Canvas { ctx, _ in
                 let gap: CGFloat = 1.5
                 let dot = (size - gap * CGFloat(cells - 1)) / CGFloat(cells)
                 let mid = CGFloat(cells - 1) / 2
@@ -187,7 +199,6 @@ struct DotMatrixLoader: View {
                 }
             }
             .frame(width: size, height: size)
-        }
     }
 }
 
