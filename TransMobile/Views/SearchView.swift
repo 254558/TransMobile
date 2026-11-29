@@ -296,7 +296,7 @@ struct EditorView: View {
             switch phase {
             case .loading(let kind):
                 // 只在模型下载时露出（有乱码占位时乱码本身就是反馈）
-                LoadingDots(text: loadingText(kind))
+                LoadingDots(text: loadingText(kind), matrix: kind == .word ? "searching" : "generating")
             case .word(let result):
                 WordCard(result: result)
             case .failed(let message, _):
@@ -517,7 +517,7 @@ struct ResultCard: View {
         if let dictResult = entry.result {
             WordCard(result: dictResult)
         } else {
-            LoadingDots(text: "查询中")
+            LoadingDots(text: "查询中", matrix: "searching")
         }
     }
 
@@ -1198,7 +1198,7 @@ struct WordCard: View {
                     if let dictResult = entry.result {
                         WordCard(result: dictResult)
                     } else {
-                        LoadingDots(text: "查询中")
+                        LoadingDots(text: "查询中", matrix: "searching")
                     }
                 }
                 .padding(.top, 16)

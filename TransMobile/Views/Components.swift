@@ -157,57 +157,106 @@ extension View {
 
 // MARK: - 加载动画（省略号）
 
-/// 点阵 loading（参考 dotmatrix.zzzzshawn.cloud：5×5 圆点，从中心向外扩散的涟漪）
-struct DotMatrixLoader: View {
-    var size: CGFloat = 16
-    var color: Color = .sgGreen
+/// 弯曲 5×5 棋盘矩阵 loader（借鉴 Curved Matrix：桶形曲率 + 棋盘圆角瓦片 + 亮度场）
+/// state：generating（斜切扫描波）/ searching（游标探照）/ thinking（对角涟漪）
+struct CurvedMatrixLoader: View {
+    var size: CGFloat = 20
+    var state: String = "generating"
+    var tint: Color = .sgGreen
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let cells = 5
 
     var body: some View {
         if reduceMotion {
-            dots(at: 0)
+            matrix(t: 0.6)
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                dots(at: context.date.timeIntervalSinceReferenceDate)
+            TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
+                matrix(t: context.date.timeIntervalSinceReferenceDate)
             }
         }
     }
 
-    private func dots(at t: Double) -> some View {
-        return Canvas { ctx, _ in
-                let gap: CGFloat = 1.5
-                let dot = (size - gap * CGFloat(cells - 1)) / CGFloat(cells)
-                let mid = CGFloat(cells - 1) / 2
-                let maxDist = mid * 1.41421356
-                for row in 0..<cells {
-                    for col in 0..<cells {
-                        let dx = CGFloat(col) - mid
-                        let dy = CGFloat(row) - mid
-                        let dist = sqrt(dx * dx + dy * dy) / maxDist
-                        var phase = (t * 1.15 - dist * 0.8).truncatingRemainder(dividingBy: 1)
-                        if phase < 0 { phase += 1 }
-                        let pulse = 0.5 + 0.5 * cos(phase * 2 * .pi)
-                        let opacity = 0.12 + 0.88 * pulse
-                        let rect = CGRect(x: CGFloat(col) * (dot + gap),
-                                          y: CGFloat(row) * (dot + gap),
-                                          width: dot, height: dot)
-                        ctx.fill(Path(roundedRect: rect, cornerRadius: dot / 2),
-                                 with: .color(color.opacity(opacity)))
-                    }
+    private func matrix(t: Double) -> some View {
+        Canvas { ctx, _ in
+            let curvature = 0.55
+            let extent = 0.84
+            let breathe = 1 + 0.016 * sin(t * 0.5)
+            let rot = 0.048 * sin(t * 0.33)
+            let cosR = cos(rot), sinR = sin(rot)
+            let zoom: Double = state == "deciding" ? 1.05 : 1
+            let tile = (size / 2.5) * 0.42
+
+            func lum(_ gx0: Double, _ gy0: Double) -> Double {
+                var gx = gx0
+                if state == "generating" {
+                    gx += 0.22 * sin(t * 3.2 - Double(Int(gy0)) * 1.1)
+                }
+                let dx = gx - 2.5, dy = gy0 - 2.5
+                let dist = (dx * dx + dy * dy).squareRoot()
+                let ang = atan2(dy, dx)
+
+                switch state {
+                case "searching":
+                    let path: [[Double]] = [[4.5, 3.5], [3.5, 4.5], [2.5, 3.5], [4.5, 1.5], [3.5, 2.5],
+                                            [1.5, 4.5], [0.5, 3.5], [0.5, 1.5], [1.5, 2.5], [2.5, 1.5]]
+                    let s = t * 1.5
+                    let i = Int(s) % path.count
+                    let j = (i + 1) % path.count
+                    var f = s - Double(i)
+                    f = f * f * (3 - 2 * f)
+                    let px = path[i][0] + (path[j][0] - path[i][0]) * f
+                    let py = path[i][1] + (path[j][1] - path[i][1]) * f
+                    let q2 = (gx - px) * (gx - px) + (gy0 - py) * (gy0 - py)
+                    return 0.14 + 0.86 * exp(-q2)
+                case "generating":
+                    let w = 0.5 + 0.5 * sin(t * 2.8 - gy0 * 1.25 + gx * 0.22)
+                    let sm = w * w * (3 - 2 * w)
+                    return 0.15 + 0.85 * sm
+                case "deciding":
+                    let cx = 2.8 + 1.5 * sin(t * 0.85)
+                    let cy = 2.5 + 1.3 * cos(t * 0.62)
+                    let q2 = (gx - cx) * (gx - cx) + (gy0 - cy) * (gy0 - cy)
+                    return 0.10 + 0.90 * exp(-q2 / 1.6) + 0.12 * (gx / 5)
+                default: // thinking：对角涟漪
+                    let w = 0.5 + 0.5 * sin(t * 2.2 - (gx * 1.05 + gy0 * 0.75))
+                    let sm = w * w * (3 - 2 * w)
+                    return 0.08 + 0.92 * sm
+                }
+                _ = dist; _ = ang; _ = dist
+            }
+
+            for row in 0..<5 {
+                for col in 0..<5 {
+                    guard (col + row) % 2 == 0 else { continue }   // 棋盘：12 块瓦片
+                    let l = lum(Double(col) + 0.5, Double(row) + 0.5)
+                    // 瓦片中心（域坐标 [-1,1]）→ 桶形曲率 → 缩放 → 旋转 → 屏幕坐标
+                    var u = (Double(col) + 0.5) / 2.5 - 1
+                    var v = (Double(row) + 0.5) / 2.5 - 1
+                    let r2 = u * u + v * v
+                    let k = curvature * 0.28
+                    let factor = (1 + k * r2) / (1 + k * 0.68)
+                    u *= factor / zoom
+                    v *= factor / zoom
+                    let ru = u * cosR - v * sinR
+                    let rv = u * sinR + v * cosR
+                    let sx = ((ru * extent * breathe) * 0.5 + 0.5) * size
+                    let sy = ((rv * extent * breathe) * 0.5 + 0.5) * size
+                    let rect = CGRect(x: sx - tile / 2, y: sy - tile / 2, width: tile, height: tile)
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: tile * 0.28),
+                             with: .color(tint.opacity(0.10 + 0.90 * l)))
                 }
             }
-            .frame(width: size, height: size)
+        }
+        .frame(width: size, height: size)
     }
 }
 
 struct LoadingDots: View {
     let text: String
+    var matrix: String = "thinking"
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            DotMatrixLoader(size: 16)
+            CurvedMatrixLoader(size: 20, state: matrix)
             TimelineView(.periodic(from: .now, by: 0.3)) { context in
                 let n = Int(context.date.timeIntervalSinceReferenceDate / 0.3) % 4
                 HStack(spacing: 0) {
