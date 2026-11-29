@@ -305,9 +305,25 @@ struct EditorView: View {
                 do {
                     switch kind {
                     case .word:
-                        let result = try await DeepSeekService.shared.lookup(input)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { phase = .word(result) }
+                        do {
+                            let result = try await DeepSeekService.shared.lookup(input)
+                            guard !Task.isCancelled else { return }
+                            withAnimation { phase = .word(result) }
+                        } catch is CancellationError {
+                            return
+                        } catch let e as URLError where e.code == .cancelled {
+                            return
+                        } catch {
+                            guard !Task.isCancelled else { return }
+                            #if os(macOS)
+                            // API 失败 → 系统离线词典兜底（没装词典才走错误卡）
+                            if let offline = OfflineDictionary.lookup(input) {
+                                withAnimation { phase = .word(offline) }
+                                return
+                            }
+                            #endif
+                            throw error
+                        }
                     case .sentence:
                         // 句子翻译走设备端本地模型；查词才用 DeepSeek API
                         let result = try await LocalTranslationService.shared.translate(input)

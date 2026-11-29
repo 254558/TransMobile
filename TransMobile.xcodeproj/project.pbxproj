@@ -36,10 +36,12 @@
 		BAF14150B254E986FF7594F2 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42264303E9C28CF8BFC6256A /* AppConfig.swift */; };
 		BC3A22068CE4D1C2A1462F14 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */ = {isa = PBXBuildFile; fileRef = C6F60494B2BA17D7BA37C2DB /* LICENSE-PxPlus_IBM_VGA_8x16.txt */; };
 		BFB7C5FE4F2FA616F0FF618E /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73806FE83DE8D5DD5C3517C3 /* SearchView.swift */; };
+		C17E736F2181863121D65427 /* OfflineDictionary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CEEAC9BA4F93466EE7F354 /* OfflineDictionary.swift */; };
 		CCDECE6AE9B705E8AE18104D /* JSONPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692E030526DCCDDBC5DB235A /* JSONPayload.swift */; };
 		CDF84F166A712D3F420C9BD8 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */ = {isa = PBXBuildFile; fileRef = C6F60494B2BA17D7BA37C2DB /* LICENSE-PxPlus_IBM_VGA_8x16.txt */; };
 		D6F83034613BB56AFEB75A1C /* JSONPayloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47E317F283D4BC7AC405B550 /* JSONPayloadTests.swift */; };
 		D7CC3B71FB5962682C656D95 /* TransMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7240FF3F288455CA72D9D1 /* TransMobileApp.swift */; };
+		DA6EAFE8302223A19D55CFDE /* OfflineDictionary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CEEAC9BA4F93466EE7F354 /* OfflineDictionary.swift */; };
 		DD6E7E2A1A8F9FDC4EF7CA8B /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4645C090A82F6CC7003E66B /* DeepSeekService.swift */; };
 		DDEBE25B622CAB6C15395E05 /* LanguageDetect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9E03A559480D3177776B25 /* LanguageDetect.swift */; };
 		DFCFBAA7363035E997E778B0 /* TerminalInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA29AA95EFF422624532F95 /* TerminalInput.swift */; };
@@ -61,6 +63,7 @@
 		5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechService.swift; sourceTree = "<group>"; };
 		692E030526DCCDDBC5DB235A /* JSONPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONPayload.swift; sourceTree = "<group>"; };
 		73806FE83DE8D5DD5C3517C3 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		84CEEAC9BA4F93466EE7F354 /* OfflineDictionary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineDictionary.swift; sourceTree = "<group>"; };
 		8E9E03A559480D3177776B25 /* LanguageDetect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageDetect.swift; sourceTree = "<group>"; };
 		A4DA24D5C8B7E4E74538CF4B /* DictionaryResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryResult.swift; sourceTree = "<group>"; };
 		B4645C090A82F6CC7003E66B /* DeepSeekService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSeekService.swift; sourceTree = "<group>"; };
@@ -174,6 +177,7 @@
 				B4645C090A82F6CC7003E66B /* DeepSeekService.swift */,
 				8E9E03A559480D3177776B25 /* LanguageDetect.swift */,
 				C52F4C81AA9981619ACBD156 /* LocalTranslationService.swift */,
+				84CEEAC9BA4F93466EE7F354 /* OfflineDictionary.swift */,
 				5893F4EC6BF9A058BD8D3B7E /* SpeechService.swift */,
 			);
 			path = Services;
@@ -321,6 +325,7 @@
 				E09B50F043FA9105A41040B2 /* JSONPayload.swift in Sources */,
 				8FD33A3572D2AD1C22B99F77 /* LanguageDetect.swift in Sources */,
 				5EB0239CD8FEA3B2417E98D3 /* LocalTranslationService.swift in Sources */,
+				DA6EAFE8302223A19D55CFDE /* OfflineDictionary.swift in Sources */,
 				88107FE880842B5DDDA46DAC /* SearchView.swift in Sources */,
 				F3A1C6753E681A038460B98E /* SpeechService.swift in Sources */,
 				7D994F4F2AD99B58BFEB70E0 /* TerminalInput.swift in Sources */,
@@ -341,6 +346,7 @@
 				CCDECE6AE9B705E8AE18104D /* JSONPayload.swift in Sources */,
 				DDEBE25B622CAB6C15395E05 /* LanguageDetect.swift in Sources */,
 				36A9A27AAF37157A7E55A308 /* LocalTranslationService.swift in Sources */,
+				C17E736F2181863121D65427 /* OfflineDictionary.swift in Sources */,
 				BFB7C5FE4F2FA616F0FF618E /* SearchView.swift in Sources */,
 				935A9BD5ED07DEE493FA84F3 /* SpeechService.swift in Sources */,
 				DFCFBAA7363035E997E778B0 /* TerminalInput.swift in Sources */,

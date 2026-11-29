@@ -23,4 +23,15 @@ struct DictionaryResult: Codable, Equatable {
         self.example = (try? container.decode(String.self, forKey: .example)) ?? ""
         self.exampleTranslation = (try? container.decode(String.self, forKey: .exampleTranslation)) ?? ""
     }
+
+    /// 离线词典兜底用：程序内构造结果
+    init(word: String, phonetic: String, pos: String,
+         meaning: String, example: String, exampleTranslation: String) {
+        self.word = word
+        self.phonetic = phonetic
+        self.pos = pos
+        self.meaning = meaning
+        self.example = example
+        self.exampleTranslation = exampleTranslation
+    }
 }
