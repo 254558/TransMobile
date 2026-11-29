@@ -562,6 +562,8 @@ struct ScrambleText: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var display: [Character] = []
     @State private var scrambleTask: Task<Void, Never>?
+    /// 乱码等待态的持续翻滚循环（示意「还在解密中」）
+    @State private var churnTask: Task<Void, Never>?
     @State private var glitched: Set<Int> = []
     @State private var waveRunning = false
     @State private var waveRad: Double = .infinity   // 当前波纹半径（pt；infinity = 全部扫完）
@@ -570,6 +572,8 @@ struct ScrambleText: View {
     @State private var charCenters: [CGPoint] = []   // text + Copied! 每个字符的版面中心
     @State private var waveCenter: CGPoint = .zero   // 这一轮波纹的落点
     private static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    /// soulwire Text Scramble 的噪声字符集（dud）
+    private static let dudPool = Array("!<>-_\\/[]{}—=+*^?#")
 
     private var fontName: String {
         useEnglishFont ? PixelFont.englishPostScriptName : PixelFont.postScriptName
@@ -806,16 +810,22 @@ struct ScrambleText: View {
             .onAppear {
                 if display.isEmpty {
                     if preferShuffle, !reduceMotion, !text.isEmpty {
-                        // 首次出现也徽章洗牌进场：先同长度随机字符占位，再洗牌落定
+                        // 首次出现也徽章洗牌进场：先同长度随机字符占位，再洗牌落定进翻滚
                         display = (0..<text.count).map { _ in Self.pool.randomElement()! }
                         let idxs = Array(display.indices)
                         scrambleTask = Task { @MainActor in
                             await runShuffle(Array(text), idxs)
+                            guard !Task.isCancelled else { return }
+                            await churnLoop()
                         }
                     } else {
                         display = Array(text)
                     }
                 }
+            }
+            .onDisappear {
+                scrambleTask?.cancel()
+                churnTask?.cancel()
             }
     }
 
@@ -847,6 +857,7 @@ struct ScrambleText: View {
             let idxs = work.indices.filter { work[$0] != newChars[$0] }
             guard !idxs.isEmpty else { return }
             scrambleTask?.cancel()
+            churnTask?.cancel()
             scrambleTask = Task { @MainActor in
                 await runCascade(newChars, idxs)
             }
@@ -865,8 +876,12 @@ struct ScrambleText: View {
             let idxs = (0..<min(work.count, newChars.count)).filter { work[$0] != newChars[$0] }
             guard !idxs.isEmpty else { return }
             scrambleTask?.cancel()
+            churnTask?.cancel()
             scrambleTask = Task { @MainActor in
                 await runShuffle(newChars, idxs)
+                guard !Task.isCancelled else { return }
+                // 洗牌落定后进入等待态：一小部分字符持续翻滚不落定
+                await churnLoop()
             }
             return
         }
@@ -897,6 +912,45 @@ struct ScrambleText: View {
             } else {
                 await runShuffle(newChars, changedIdx)   // 修改：徽章洗牌
             }
+        }
+    }
+
+    /// 乱码等待态（借鉴 soulwire Text Scramble 的 queue 机制）：
+    /// 随机点燃若干「噪声字符」（dud，取自 !<>-_\/[]{}—=+*^?#），
+    /// 每个有 1–3 帧的随机存续期，期间 40% 概率换字，到期落回随机字母。
+    /// 空格不动（避免折行跳动）；真译文到达时由 alwaysCascade 取消并锁定。
+    private func churnLoop() async {
+        var dudEnds: [Int: Int] = [:]
+        var tick = 0
+        while !Task.isCancelled, preferShuffle, !reduceMotion, !display.isEmpty {
+            try? await Task.sleep(for: .milliseconds(200))
+            if Task.isCancelled || !preferShuffle || reduceMotion { break }
+            tick += 1
+            var next = display
+            // 到期的 dud 落回随机字母
+            let expired = dudEnds.filter { tick >= $1 }.map(\.key)
+            for pos in expired {
+                if next.indices.contains(pos), next[pos] != " " {
+                    next[pos] = Self.pool.randomElement()!
+                }
+            }
+            expired.forEach { dudEnds.removeValue(forKey: $0) }
+            // 存续期内的 dud：40% 概率换一个噪声字符（原版是每帧 28%）
+            for pos in dudEnds.keys {
+                if next.indices.contains(pos), next[pos] != " ",
+                   Double.random(in: 0...1) < 0.4 {
+                    next[pos] = Self.dudPool.randomElement()!
+                }
+            }
+            // 随机点燃 2–4 个新的 dud
+            let candidates = next.indices.filter { next[$0] != " " && dudEnds[$0] == nil }
+            let n = min(Int.random(in: 2...4), candidates.count)
+            for _ in 0..<n {
+                guard let pos = candidates.randomElement() else { break }
+                next[pos] = Self.dudPool.randomElement()!
+                dudEnds[pos] = tick + Int.random(in: 1...3)
+            }
+            display = next
         }
     }
 
