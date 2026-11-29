@@ -492,6 +492,7 @@ struct ResultCard: View {
             DirectionChip(source: result.sourceLanguage, target: result.targetLanguage)
             ScrambleText(text: draft ?? result.translation,
                          waveTrigger: waveTrigger,
+                         preferShuffle: draft != nil,
                          onWordTap: draft == nil ? { word in
                 appendLookup(word)
             } : nil)
@@ -551,6 +552,8 @@ struct ScrambleText: View {
     var useEnglishFont: Bool = true
     /// 每次 +1 触发一次字符波纹（下拉复制时用）
     var waveTrigger: Int = 0
+    /// true 时任何文本变化都用徽章洗牌过渡（乱码占位用），不突然替换
+    var preferShuffle: Bool = false
     var onWordTap: ((String) -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -799,7 +802,16 @@ struct ScrambleText: View {
             }
             .onAppear {
                 if display.isEmpty {
-                    display = Array(text)
+                    if preferShuffle, !reduceMotion, !text.isEmpty {
+                        // 首次出现也徽章洗牌进场：先同长度随机字符占位，再洗牌落定
+                        display = (0..<text.count).map { _ in Self.pool.randomElement()! }
+                        let idxs = Array(display.indices)
+                        scrambleTask = Task { @MainActor in
+                            await runShuffle(Array(text), idxs)
+                        }
+                    } else {
+                        display = Array(text)
+                    }
                 }
             }
     }
@@ -814,6 +826,24 @@ struct ScrambleText: View {
         // 减弱动态效果：直接落定，不跑乱码
         if reduceMotion {
             display = newChars
+            return
+        }
+
+        // 乱码占位模式：增/删/改都走徽章洗牌，长度先补齐截齐（新增位直接乱码），再整体洗牌落定
+        if preferShuffle {
+            var work = display
+            if work.count < newChars.count {
+                work.append(contentsOf: (0..<(newChars.count - work.count)).map { _ in Self.pool.randomElement()! })
+            } else if work.count > newChars.count {
+                work.removeLast(work.count - newChars.count)
+            }
+            display = work
+            let idxs = (0..<min(work.count, newChars.count)).filter { work[$0] != newChars[$0] }
+            guard !idxs.isEmpty else { return }
+            scrambleTask?.cancel()
+            scrambleTask = Task { @MainActor in
+                await runShuffle(newChars, idxs)
+            }
             return
         }
 
