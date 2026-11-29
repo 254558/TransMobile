@@ -769,8 +769,8 @@ struct ScrambleText: View {
     }
 
     // 洗牌模式（ShuffleCode，修改文字用）
-    private static let shuffleMaxSteps = 12
-    private static let shuffleStepMs: UInt64 = 35
+    private static let shuffleMaxSteps = 13
+    private static let shuffleStepMs: UInt64 = 55   // 13×55≈715ms：慢一点更看得清
 
     // 解码模式（ShuffleText，新增文字用）
     private static let cascadeFrameMs: UInt64 = 33
