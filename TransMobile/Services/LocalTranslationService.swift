@@ -1,5 +1,6 @@
 import Foundation
 import Hub
+import MLX
 import MLXLMCommon
 import MLXLLM
 
@@ -88,6 +89,22 @@ actor LocalTranslationService {
 
     // MARK: 对外接口
 
+    /// 启动/回前台预热：模型已下载过才后台加载，让第一句翻译不用等权重读盘。
+    /// 没下载过不自动下载——避免打开 App 就偷跑 1GB 流量，等用户真正翻译时再下。
+    func preheatIfCached() async {
+        guard Self.cachedModelDir(repo: modelRepo) != nil else { return }
+        _ = try? await getContainer()
+    }
+
+    /// 退后台释放权重：~1GB 常驻内存容易被系统杀进程。
+    /// 回前台首次翻译会自动重新加载（配合预热无感）。
+    func unload() {
+        guard case .loaded = state else { return }
+        state = .idle
+        MLX.GPU.clearCache()
+        NSLog("LocalModel: 已卸载（释放权重内存）")
+    }
+
     func translate(_ text: String) async throws -> TranslationResult {
         let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let hit = cache[key] {
@@ -127,8 +144,10 @@ actor LocalTranslationService {
                 tokens.append(token)
                 return .more
             }
-            _ = info
             guard !Task.isCancelled else { throw CancellationError() }
+            NSLog("LocalModel: 翻译完成 输入 %d tok（%.2fs）｜ 输出 %d tok（%.2fs，%.1f tok/s）",
+                  info.promptTokenCount, info.promptTime,
+                  info.generationTokenCount, info.generateTime, info.tokensPerSecond)
             return context.tokenizer.decode(tokens: tokens)
         }
 
