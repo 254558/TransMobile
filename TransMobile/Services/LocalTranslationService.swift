@@ -11,7 +11,7 @@ final class LocalModelStatus: ObservableObject {
     @Published var message: String?
 }
 
-/// 设备端本地翻译：MLX 跑小型开源模型（默认 iPhone 用 Qwen2.5-1.5B、Mac 用 Qwen3-4B，4bit）。
+/// 设备端本地翻译：MLX 跑小型开源模型（默认 iPhone 用 Qwen3-1.7B、Mac 用 Qwen3-4B-Instruct-2507，4bit）。
 /// 句子翻译常规路径走这里，省 DeepSeek 调用；查词仍走 DeepSeek API。
 /// 模型第一次使用时按需下载（国内优先走 hf-mirror，失败回退官方 HF）。
 ///
@@ -38,9 +38,9 @@ actor LocalTranslationService {
             return saved
         }
         #if os(macOS)
-        return "mlx-community/Qwen3-4B-4bit"
+        return "mlx-community/Qwen3-4B-Instruct-2507-4bit"
         #else
-        return "mlx-community/Qwen2.5-1.5B-Instruct-4bit"
+        return "mlx-community/Qwen3-1.7B-4bit"
         #endif
     }
 
