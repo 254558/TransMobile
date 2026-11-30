@@ -497,16 +497,26 @@ struct ResultCard: View {
         let entry = LookupEntry(word: word, result: nil)
         lookups.append(entry)
         let id = entry.id
+
+        // 1) 内置词库命中：立刻出卡（毫秒级），不用等模型
+        let quick = ECDICTStore.shared.lookup(word)
+        if let quick, let idx = lookups.firstIndex(where: { $0.id == id }) {
+            lookups[idx].result = quick
+        }
+
+        // 2) 后台用本地模型生成更丰富的词卡，完成后再替换
         Task { @MainActor in
-            let resolved: DictionaryResult
             do {
-                // 点词才查：本地模型生成释义；失败再落内置词库
-                resolved = try await LocalTranslationService.shared.lookup(word)
+                let rich = try await LocalTranslationService.shared.lookup(word)
+                guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
+                lookups[idx].result = rich
             } catch {
-                resolved = OfflineDictionary.lookup(word) ?? Self.notFound(word)
+                // 模型失败：有词库结果就保留，没有则给提示
+                guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
+                if lookups[idx].result == nil {
+                    lookups[idx].result = Self.notFound(word)
+                }
             }
-            guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
-            lookups[idx].result = resolved
         }
     }
 
@@ -1191,18 +1201,28 @@ struct WordCard: View {
         let entry = LookupEntry(word: word, result: nil)
         nested.append(entry)
         let id = entry.id
+
+        // 1) 词库命中：秒出
+        let quick = ECDICTStore.shared.lookup(word)
+        if let quick, let idx = nested.firstIndex(where: { $0.id == id }) {
+            nested[idx].result = quick
+        }
+
+        // 2) 模型后台补全
         Task { @MainActor in
-            let resolved: DictionaryResult
             do {
-                resolved = try await LocalTranslationService.shared.lookup(word)
+                let rich = try await LocalTranslationService.shared.lookup(word)
+                guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
+                nested[idx].result = rich
             } catch {
-                resolved = OfflineDictionary.lookup(word)
-                    ?? DictionaryResult(word: word, phonetic: "", pos: "",
-                                        meaning: "没查到这个词，再试一次？",
-                                        example: "", exampleTranslation: "")
+                guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
+                if nested[idx].result == nil {
+                    nested[idx].result = DictionaryResult(
+                        word: word, phonetic: "", pos: "",
+                        meaning: "没查到这个词，再试一次？",
+                        example: "", exampleTranslation: "")
+                }
             }
-            guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
-            nested[idx].result = resolved
         }
     }
 
