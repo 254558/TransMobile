@@ -66,6 +66,7 @@ targets:
     sources:
       - TransMobileTests
       - TransMobile/Models/DictionaryResult.swift
+      - TransMobile/Models/JSONPayload.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zh.hi.trans.tests

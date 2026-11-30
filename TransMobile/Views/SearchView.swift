@@ -289,7 +289,9 @@ struct EditorView: View {
     @ViewBuilder
     private var resultArea: some View {
         if activeResult != nil || draft != nil {
-            ResultCard(result: activeResult ?? placeholderResult,
+            // 乱码占位期间用当前输入推断方向标签，避免沿用上一句的「英>中」
+            let base = draft != nil ? placeholderResult : (activeResult ?? placeholderResult)
+            ResultCard(result: base,
                        waveTrigger: waveTrigger,
                        draft: showingDraft ? draft : nil)
         } else {
@@ -346,7 +348,8 @@ struct EditorView: View {
         guard !input.isEmpty else { return }
         searchTask?.cancel()
         lastFiredAt = Date()
-        let kind = LanguageDetect.classify(input)
+        // 这是个翻译句子的软件：输入一律当句子翻译，单词只在点译文时才查
+        let kind = QueryKind.sentence
         // 已有翻译结果时静默刷新：不切 loading，保持结果视图身份，
         // 内容相同则完全不闪，内容变化才触发乱码解码
         var showingTranslation = false
@@ -358,27 +361,12 @@ struct EditorView: View {
             var attempt = 0
             while true {
                 do {
-                    switch kind {
-                    case .word:
-                        // 查词完全离线：内置词库（Mac 再补系统词典），不发任何网络请求
-                        if let local = OfflineDictionary.lookup(input) {
-                            guard !Task.isCancelled else { return }
-                            draft = nil
-                            withAnimation { phase = .word(local) }
-                            return
-                        }
-                        guard !Task.isCancelled else { return }
-                        draft = nil
-                        withAnimation { phase = .failed("本地词库未收录「\(input)」", .word) }
-                        return
-                    case .sentence:
-                        // 句子翻译走设备端本地模型，完全离线
-                        let result = try await LocalTranslationService.shared.translate(input)
-                        guard !Task.isCancelled else { return }
-                        lastTranslation = result
-                        draft = nil
-                        withAnimation { phase = .translation(result) }
-                    }
+                    // 输入一律当句子翻译，走设备端本地模型，完全离线
+                    let result = try await LocalTranslationService.shared.translate(input)
+                    guard !Task.isCancelled else { return }
+                    lastTranslation = result
+                    draft = nil
+                    withAnimation { phase = .translation(result) }
                     return
                 } catch is CancellationError {
                     // 被新搜索取消：静默
@@ -510,14 +498,25 @@ struct ResultCard: View {
 
     private func appendLookup(_ word: String) {
         guard !lookups.contains(where: { $0.word == word }) else { return }
-        // 完全离线：直接查内置词库，未收录给提示条目（不发网络请求）
-        let result = OfflineDictionary.lookup(word) ?? Self.notFound(word)
-        lookups.append(LookupEntry(word: word, result: result))
+        let entry = LookupEntry(word: word, result: nil)
+        lookups.append(entry)
+        let id = entry.id
+        Task { @MainActor in
+            let resolved: DictionaryResult
+            do {
+                // 点词才查：本地模型生成释义；失败再落内置词库
+                resolved = try await LocalTranslationService.shared.lookup(word)
+            } catch {
+                resolved = OfflineDictionary.lookup(word) ?? Self.notFound(word)
+            }
+            guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
+            lookups[idx].result = resolved
+        }
     }
 
     private static func notFound(_ word: String) -> DictionaryResult {
         DictionaryResult(word: word, phonetic: "", pos: "",
-                         meaning: "本地词库未收录", example: "", exampleTranslation: "")
+                         meaning: "没查到这个词，再试一次？", example: "", exampleTranslation: "")
     }
 }
 
@@ -1193,11 +1192,22 @@ struct WordCard: View {
 
     private func appendLookup(_ word: String) {
         guard !nested.contains(where: { $0.word == word }) else { return }
-        // 完全离线：直接查内置词库，未收录给提示条目（不发网络请求）
-        let result = OfflineDictionary.lookup(word)
-            ?? DictionaryResult(word: word, phonetic: "", pos: "",
-                                meaning: "本地词库未收录", example: "", exampleTranslation: "")
-        nested.append(LookupEntry(word: word, result: result))
+        let entry = LookupEntry(word: word, result: nil)
+        nested.append(entry)
+        let id = entry.id
+        Task { @MainActor in
+            let resolved: DictionaryResult
+            do {
+                resolved = try await LocalTranslationService.shared.lookup(word)
+            } catch {
+                resolved = OfflineDictionary.lookup(word)
+                    ?? DictionaryResult(word: word, phonetic: "", pos: "",
+                                        meaning: "没查到这个词，再试一次？",
+                                        example: "", exampleTranslation: "")
+            }
+            guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
+            nested[idx].result = resolved
+        }
     }
 
     /// 朗读：中文词读对应英文词，英文词读词条本身
