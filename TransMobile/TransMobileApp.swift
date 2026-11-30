@@ -50,18 +50,9 @@ struct RootView: View {
             CRTVignette()
         }
         .frame(minWidth: 420, idealWidth: 560, minHeight: 480, idealHeight: 760)
-        .task {
-            // 启动 1 秒后预热本地模型（已下载过才加载），第一句翻译就不用等权重读盘
-            try? await Task.sleep(for: .seconds(1))
-            await LocalTranslationService.shared.preheatIfCached()
-        }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 inputText = ""
-                // 退后台释放 ~1GB 权重内存，避免被系统杀进程
-                Task { await LocalTranslationService.shared.unload() }
-            } else if newPhase == .active {
-                Task { await LocalTranslationService.shared.preheatIfCached() }
             }
         }
     }

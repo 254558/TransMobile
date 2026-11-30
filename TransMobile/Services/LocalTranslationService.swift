@@ -27,8 +27,6 @@ actor LocalTranslationService {
     /// iOS 上中途取消会触发 Metal 断言（addCompletedHandler after commit）直接闪退；
     /// 单句生成不到 1 秒，排队等它跑完再开始下一句即可。
     private let gate = AsyncSemaphore(value: 1)
-    private var isGenerating = false
-    private var pendingUnload = false
 
     /// 打包进 App 的模型文件夹名（Resources/Qwen3-4B-Instruct-2507-4bit）
     private static let bundledFolder = "Qwen3-4B-Instruct-2507-4bit"
@@ -69,31 +67,6 @@ actor LocalTranslationService {
 
     // MARK: 对外接口
 
-    /// 启动/回前台预热：让第一句翻译不用等权重读盘
-    func preheatIfCached() async {
-        guard Self.modelDirectory != nil else { return }
-        _ = try? await getContainer()
-    }
-
-    /// 退后台释放权重：~1GB 常驻内存容易被系统杀进程。
-    /// 回前台首次翻译会自动重新加载（配合预热无感）。
-    /// 正在生成时先记下，等生成完整结束后再卸——后台动 Metal 会闪退。
-    func unload() {
-        if isGenerating {
-            pendingUnload = true
-            NSLog("LocalModel: 生成中，结束后再卸载")
-            return
-        }
-        performUnload()
-    }
-
-    private func performUnload() {
-        guard case .loaded = state else { return }
-        state = .idle
-        MLX.GPU.clearCache()
-        NSLog("LocalModel: 已卸载（释放权重内存）")
-    }
-
     /// 设备端查词：本地模型生成音标/词性/大白话释义/口语例句（离线）。
     /// 点译文里的词才调用；失败时调用方可用内置 ECDICT 词库兜底。
     func lookup(_ word: String) async throws -> DictionaryResult {
@@ -129,15 +102,6 @@ actor LocalTranslationService {
         }
 
         let chat: [Chat.Message] = [.system(system), .user(word)]
-        isGenerating = true
-        defer {
-            isGenerating = false
-            if pendingUnload {
-                pendingUnload = false
-                performUnload()
-            }
-        }
-
         let output: String = try await container.perform { (context: ModelContext) in
             let input = try await context.processor.prepare(input: UserInput(chat: chat, processing: .init()))
             let parameters = GenerateParameters(
@@ -196,15 +160,6 @@ actor LocalTranslationService {
         }
 
         let chat: [Chat.Message] = [.system(system), .user(text)]
-
-        isGenerating = true
-        defer {
-            isGenerating = false
-            if pendingUnload {
-                pendingUnload = false
-                performUnload()
-            }
-        }
 
         let output: String = try await container.perform { (context: ModelContext) in
             let userInput = UserInput(chat: chat, processing: .init())

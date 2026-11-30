@@ -33,8 +33,7 @@ iPhone / Mac 上的极简中译英工具（附带点词查词）：纯黑底、�
 
 - 模型文件以文件夹引用（folder reference）打包进 `Resources/Qwen3-4B-Instruct-2507-4bit/`，加载时直接读 Bundle，**不访问网络**
 - 依赖 [mlx-swift-examples](https://github.com/ml-explore/mlx-swift-examples)（SPM，revision 2.29.1），推理跑在设备 GPU 上
-- **预热**：启动 1 秒后、每次回前台，后台静默加载模型，第一句翻译不用等读盘
-- **退后台卸载**：释放权重内存并清 GPU 缓存，避免被系统杀；生成进行中则等生成结束后再卸
+- **按需加载**：第一次翻译时才把模型读进显存（约 2 秒），加载发生在等待动画期间，不会阻塞输入；之后常驻内存，后续翻译秒开
 - **生成串行化**：同一时间只跑一个生成，且绝不在 token 中途取消（iOS 上中途取消会触发 Metal 断言闪退）；被新输入取代的旧任务自然跑完即丢弃
 - 启用 Increased Memory Limit entitlement 以装载 4B 权重
 - 实测速度：iPhone 约 36 tok/s，Mac 约 28 tok/s（每次翻译的输入/输出 token 数与耗时都记在日志里）
