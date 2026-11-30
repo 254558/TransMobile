@@ -494,30 +494,9 @@ struct ResultCard: View {
 
     private func appendLookup(_ word: String) {
         guard !lookups.contains(where: { $0.word == word }) else { return }
-        let entry = LookupEntry(word: word, result: nil)
-        lookups.append(entry)
-        let id = entry.id
-
-        // 1) 内置词库命中：立刻出卡（毫秒级），不用等模型
-        let quick = ECDICTStore.shared.lookup(word)
-        if let quick, let idx = lookups.firstIndex(where: { $0.id == id }) {
-            lookups[idx].result = quick
-        }
-
-        // 2) 后台用本地模型生成更丰富的词卡，完成后再替换
-        Task { @MainActor in
-            do {
-                let rich = try await LocalTranslationService.shared.lookup(word)
-                guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
-                lookups[idx].result = rich
-            } catch {
-                // 模型失败：有词库结果就保留，没有则给提示
-                guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
-                if lookups[idx].result == nil {
-                    lookups[idx].result = Self.notFound(word)
-                }
-            }
-        }
+        // 只查内置词库：毫秒级出音标和释义；查不到直接提示，不调用模型
+        let result = OfflineDictionary.lookup(word) ?? Self.notFound(word)
+        lookups.append(LookupEntry(word: word, result: result))
     }
 
     private static func notFound(_ word: String) -> DictionaryResult {
@@ -1198,32 +1177,11 @@ struct WordCard: View {
 
     private func appendLookup(_ word: String) {
         guard !nested.contains(where: { $0.word == word }) else { return }
-        let entry = LookupEntry(word: word, result: nil)
-        nested.append(entry)
-        let id = entry.id
-
-        // 1) 词库命中：秒出
-        let quick = ECDICTStore.shared.lookup(word)
-        if let quick, let idx = nested.firstIndex(where: { $0.id == id }) {
-            nested[idx].result = quick
-        }
-
-        // 2) 模型后台补全
-        Task { @MainActor in
-            do {
-                let rich = try await LocalTranslationService.shared.lookup(word)
-                guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
-                nested[idx].result = rich
-            } catch {
-                guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
-                if nested[idx].result == nil {
-                    nested[idx].result = DictionaryResult(
-                        word: word, phonetic: "", pos: "",
-                        meaning: "没查到这个词，再试一次？",
-                        example: "", exampleTranslation: "")
-                }
-            }
-        }
+        // 只查内置词库：毫秒级出结果
+        let result = OfflineDictionary.lookup(word)
+            ?? DictionaryResult(word: word, phonetic: "", pos: "",
+                                meaning: "本地词库未收录", example: "", exampleTranslation: "")
+        nested.append(LookupEntry(word: word, result: result))
     }
 
     /// 朗读：中文词读对应英文词，英文词读词条本身

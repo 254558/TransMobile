@@ -19,9 +19,6 @@ actor LocalTranslationService {
     private var cache: [String: TranslationResult] = [:]
     private var cacheOrder: [String] = []
     private let cacheLimit = 16
-    private var lookupCache: [String: DictionaryResult] = [:]
-    private var lookupOrder: [String] = []
-    private let lookupLimit = 64
 
     /// 生成串行门：同一时间只跑一个生成，且**绝不在 token 中途取消**。
     /// iOS 上中途取消会触发 Metal 断言（addCompletedHandler after commit）直接闪退；
@@ -66,65 +63,6 @@ actor LocalTranslationService {
     }
 
     // MARK: 对外接口
-
-    /// 设备端查词：本地模型生成音标/词性/大白话释义/口语例句（离线）。
-    /// 点译文里的词才调用；失败时调用方可用内置 ECDICT 词库兜底。
-    func lookup(_ word: String) async throws -> DictionaryResult {
-        let key = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let hit = lookupCache[key] {
-            touchLookup(key)
-            return hit
-        }
-
-        await gate.wait()
-        defer { gate.signal() }
-        if Task.isCancelled { throw CancellationError() }
-
-        let container = try await getContainer()
-        var system = """
-        你是一个说话特接地气的双语词典，用大白话解释词条。
-        严格返回一个 json 对象，不要 markdown、不要多余内容：
-        {
-          "word": "查询的词",
-          "phonetic": "音标，形如 /.../，没有就填空字符串；查中文词时给对应英文词的音标和拼写",
-          "pos": "词性缩写：n. / v. / adj. / adv. / prep. / phrase 等",
-          "meaning": "中文大白话释义，最常用的 1-3 个意思，用 ①②③ 分条，每条一句话",
-          "example": "一句日常口语里真的会用的英文例句",
-          "example_translation": "例句的大白话中文翻译"
-        }
-        规则：
-        1. 查英文词：word 填原词，meaning 用中文大白话
-        2. 查中文词：word 填中文原词，phonetic 给对应英文词的音标和拼写，example 用英文
-        3. 例句必须日常口语，拒绝书面语
-        """
-        if Self.repoName.lowercased().contains("qwen3") {
-            system += "\n/no_think"
-        }
-
-        let chat: [Chat.Message] = [.system(system), .user(word)]
-        let output: String = try await container.perform { (context: ModelContext) in
-            let input = try await context.processor.prepare(input: UserInput(chat: chat, processing: .init()))
-            let parameters = GenerateParameters(
-                maxTokens: 260, temperature: 0.3, repetitionPenalty: 1.05)
-            var tokens: [Int] = []
-            _ = try MLXLMCommon.generate(
-                input: input, parameters: parameters, context: context
-            ) { token -> GenerateDisposition in
-                tokens.append(token)
-                return .more
-            }
-            return context.tokenizer.decode(tokens: tokens)
-        }
-
-        let cleaned = Self.cleanup(output)
-        guard let data = JSONPayload.data(from: cleaned),
-              let parsed = try? JSONDecoder().decode(DictionaryResult.self, from: data),
-              !parsed.word.isEmpty else {
-            throw LocalLookupError.unparseable
-        }
-        rememberLookup(parsed, for: key)
-        return parsed
-    }
 
     func translate(_ text: String) async throws -> TranslationResult {
         let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -240,19 +178,6 @@ actor LocalTranslationService {
         cacheOrder.append(key)
     }
 
-    private func touchLookup(_ key: String) {
-        if let idx = lookupOrder.firstIndex(of: key) { lookupOrder.remove(at: idx) }
-        lookupOrder.append(key)
-    }
-
-    private func rememberLookup(_ result: DictionaryResult, for key: String) {
-        lookupCache[key] = result
-        touchLookup(key)
-        if lookupOrder.count > lookupLimit {
-            lookupCache[lookupOrder.removeFirst()] = nil
-        }
-    }
-
     private func remember(_ result: TranslationResult, for key: String) {
         cache[key] = result
         touch(key)
@@ -312,7 +237,3 @@ enum LocalModelError: LocalizedError {
     var errorDescription: String? { "App 内置模型缺失，请重新安装" }
 }
 
-enum LocalLookupError: LocalizedError {
-    case unparseable
-    var errorDescription: String? { "本地模型没给出可用的词典结果" }
-}
