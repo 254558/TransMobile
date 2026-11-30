@@ -1,6 +1,6 @@
 # 随译（TransMobile）
 
-iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老电视 CRT 质感。
+iPhone / Mac 上的极简中译英工具（附带点词查词）：纯黑底、点阵字体、老电视 CRT 质感。
 **翻译与查词全部在设备端运行——不发任何网络请求、不需要 API Key、不花一分钱。**
 
 ![翻译](docs/screenshots/translation.png)
@@ -87,7 +87,7 @@ iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老�
 
 ## 输入与输出
 
-- 输入一律当句子翻译：中文/日文 → 英文，其余 → 中文
+- 输入一律当句子翻译：中文 → 英文（App 只支持这一个方向）
 - 单词不单独查；只有在译文/例句里**点词**才查词，词卡追加在下方，可继续嵌套
 
 ## 网络状态与缓存
@@ -112,7 +112,7 @@ TransMobile/
     LocalTranslationService.swift  设备端翻译（MLX）
     ECDICTStore.swift              内置词库查询（SQLite，查词兜底）
     OfflineDictionary.swift        查词入口（ECDICT + 系统词典）
-    LanguageDetect.swift           词/句分流、中英日判断
+    LanguageDetect.swift           翻译方向常量（中→英）
     SpeechService.swift            发音
   Resources/                 ecdict-mini.sqlite 离线词库
 TransMobileTests/            JSON 解析等离线单测

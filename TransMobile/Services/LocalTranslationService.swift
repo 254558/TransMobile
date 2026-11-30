@@ -206,13 +206,13 @@ actor LocalTranslationService {
         }
 
         let container = try await getContainer()
-        let source = LanguageDetect.source(of: text)
-        let target = LanguageDetect.target(of: text)
-        let targetName = target == "en" ? "English" : "Simplified Chinese"
+        // 唯一支持的翻译方向：中文 → 英文
+        let source = LanguageDetect.sourceLanguage
+        let target = LanguageDetect.targetLanguage
 
         // 只管翻译的短提示词：没有语法规则，prefill 很轻
         var system = """
-        You are a translation engine. Translate the user's text into \(targetName).
+        You are a translation engine. Translate the user's Chinese text into English.
         Requirements: natural and idiomatic, like a native speaker; use simple everyday \
         words and short sentences that a beginner can understand and repeat.
         Output ONLY the translation: no explanations, no quotes, no extra words.

@@ -335,7 +335,6 @@ struct DirectionChip: View {
         switch code {
         case "zh": return "中"
         case "en": return "英"
-        case "ja": return "日"
         default: return code
         }
     }
