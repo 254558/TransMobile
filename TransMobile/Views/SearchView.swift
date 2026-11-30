@@ -50,7 +50,6 @@ struct EditorView: View {
     @State private var dragStartedAtTop = false
     @State private var dragStartedAtBottom = false
     /// 本地模型下载进度（首次使用时下载 ~1GB）
-    @ObservedObject private var modelStatus = LocalModelStatus.shared
     #if os(iOS)
     @State private var keyboardVisible = false
     #endif
@@ -219,9 +218,6 @@ struct EditorView: View {
 
     /// 本地模型正在下载时优先显示下载进度
     private func loadingText(_ kind: QueryKind) -> String {
-        if let message = modelStatus.message, kind == .sentence {
-            return message
-        }
         return kind == .word ? "查询中" : "翻译中"
     }
 
@@ -253,7 +249,7 @@ struct EditorView: View {
 
     /// 界面是否在显示乱码占位（模型下载进度优先于乱码）
     private var showingDraft: Bool {
-        draft != nil && modelStatus.message == nil
+        draft != nil
     }
 
     /// 界面上显示的结果是否就是当前输入（是则不需要乱码占位）

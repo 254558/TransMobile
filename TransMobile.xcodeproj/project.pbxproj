@@ -8,7 +8,9 @@
 
 /* Begin PBXBuildFile section */
 		0233229A241BC4EFDB19E1F7 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 81DE5A961D6964E44F723F10 /* MLXLMCommon */; };
+		0DB79AE01EDEC67150E596E1 /* Qwen3-4B-Instruct-2507-4bit in Resources */ = {isa = PBXBuildFile; fileRef = F25C7FB4756D3B23F5796046 /* Qwen3-4B-Instruct-2507-4bit */; };
 		0DEAA825A37E4819AE29C368 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = F5FB556E6E0874F23E17E32F /* MLXLLM */; };
+		1206A6D522BF8F21619E1CB6 /* Qwen3-4B-Instruct-2507-4bit in Resources */ = {isa = PBXBuildFile; fileRef = F25C7FB4756D3B23F5796046 /* Qwen3-4B-Instruct-2507-4bit */; };
 		1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C177A3689BF5C7AC3FD039FF /* Assets.xcassets */; };
 		2A3366FB6BC976380C30ED13 /* PxPlus_IBM_VGA_8x16.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 05E9EEF5C33DB63362E29AAA /* PxPlus_IBM_VGA_8x16.ttf */; };
 		2AEF6FD37F296314736370FB /* ECDICTStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEA6581800F9AD37CC849B43 /* ECDICTStore.swift */; };
@@ -77,6 +79,7 @@
 		E2E1D272039DE21213541197 /* TransMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TransMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EEA6581800F9AD37CC849B43 /* ECDICTStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECDICTStore.swift; sourceTree = "<group>"; };
 		EFA29AA95EFF422624532F95 /* TerminalInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalInput.swift; sourceTree = "<group>"; };
+		F25C7FB4756D3B23F5796046 /* Qwen3-4B-Instruct-2507-4bit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "Qwen3-4B-Instruct-2507-4bit"; path = "BundledModel/Qwen3-4B-Instruct-2507-4bit"; sourceTree = SOURCE_ROOT; };
 		F3C9A136630C7229ADA3FBD6 /* fusion-pixel-12px-monospaced-zh_hans.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "fusion-pixel-12px-monospaced-zh_hans.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -125,10 +128,19 @@
 		5F864DE73F91FFBC247F25E3 = {
 			isa = PBXGroup;
 			children = (
+				6A836683A763F2A82D073BE8 /* BundledModel */,
 				F3BCA3FA4A12F2567B049F67 /* TransMobile */,
 				784A22F70E5A54CBBB88AAA7 /* TransMobileTests */,
 				97F344F8AB41E5CA44A400AA /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		6A836683A763F2A82D073BE8 /* BundledModel */ = {
+			isa = PBXGroup;
+			children = (
+				F25C7FB4756D3B23F5796046 /* Qwen3-4B-Instruct-2507-4bit */,
+			);
+			path = BundledModel;
 			sourceTree = "<group>";
 		};
 		6CE9DD97F690C539087C9BDB /* Views */ = {
@@ -309,6 +321,7 @@
 				4BC097D9C87BB0C884C262B4 /* Assets.xcassets in Resources */,
 				BC3A22068CE4D1C2A1462F14 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */,
 				2A3366FB6BC976380C30ED13 /* PxPlus_IBM_VGA_8x16.ttf in Resources */,
+				1206A6D522BF8F21619E1CB6 /* Qwen3-4B-Instruct-2507-4bit in Resources */,
 				869CD85B01FF01C6C37C7AA7 /* ecdict-mini.sqlite in Resources */,
 				3AB9AA18B030E653E2B6ED29 /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */,
 			);
@@ -321,6 +334,7 @@
 				1AED721064C59A2518502AB0 /* Assets.xcassets in Resources */,
 				CDF84F166A712D3F420C9BD8 /* LICENSE-PxPlus_IBM_VGA_8x16.txt in Resources */,
 				A940FC316DE48F320A7BDBA9 /* PxPlus_IBM_VGA_8x16.ttf in Resources */,
+				0DB79AE01EDEC67150E596E1 /* Qwen3-4B-Instruct-2507-4bit in Resources */,
 				FC82976265CDD40223862284 /* ecdict-mini.sqlite in Resources */,
 				64598775C6F7F51057022EAB /* fusion-pixel-12px-monospaced-zh_hans.ttf in Resources */,
 			);

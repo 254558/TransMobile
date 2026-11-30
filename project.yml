@@ -18,6 +18,9 @@ targets:
     platform: iOS
     sources:
       - TransMobile
+      - path: BundledModel/Qwen3-4B-Instruct-2507-4bit
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: MLXSwiftExamples
         products: [MLXLLM, MLXLMCommon]
@@ -43,6 +46,9 @@ targets:
     platform: macOS
     sources:
       - TransMobile
+      - path: BundledModel/Qwen3-4B-Instruct-2507-4bit
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: MLXSwiftExamples
         products: [MLXLLM, MLXLMCommon]

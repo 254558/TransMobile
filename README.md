@@ -1,7 +1,7 @@
 # 随译（TransMobile）
 
 iPhone / Mac 上的极简中译英工具（附带点词查词）：纯黑底、点阵字体、老电视 CRT 质感。
-**翻译与查词全部在设备端运行——不发任何网络请求、不需要 API Key、不花一分钱。**
+**模型直接打包进 App：翻译、查词、发音全部在设备端完成，运行期零网络请求、不需要 API Key、不花一分钱。**
 
 ![翻译](docs/screenshots/translation.png)
 
@@ -15,7 +15,7 @@ iPhone / Mac 上的极简中译英工具（附带点词查词）：纯黑底、�
 
 - **打字即搜**：打开就是打字画布（绿色星形光标），停止输入约 0.35 秒自动出结果
 - **打字即响应**：每敲一个字，结果区立刻显示等长的乱码占位（徽章洗牌进场），绝无“没反应”的空窗
-- **完全本地翻译**：MLX 跑 4B 量化模型，离线可用、零费用；模型首次使用时自动下载
+- **完全本地翻译**：4B 量化模型直接打包在 App 内，安装后开箱即用、零联网
 - **点词查词**：点译文里的生词，由设备端模型生成音标、大白话释义和口语例句；查不到再落内置词库兜底
 - **发音**：点词卡里的单词或音标即可朗读
 - **点词无限查词**：译文/例句里点任意英文词，下方追加该词解释，还能继续嵌套（同样由本地模型生成）
@@ -23,26 +23,22 @@ iPhone / Mac 上的极简中译英工具（附带点词查词）：纯黑底、�
 - **长按退格**：按住约半秒清空全部输入
 - **自动清空**：退出 App 后输入内容自动清除，下次打开是干净页面
 
-## 完全离线是怎么做到的
+## 零联网是怎么做到的
 
-### 翻译：设备端 MLX
+### 翻译：设备端 MLX，模型在 App 包里
 
-| 设备 | 默认模型 | 体积 |
-| --- | --- | --- |
-| iPhone 16（16GB 内存机型） | `mlx-community/Qwen3-4B-Instruct-2507-4bit` | ~2.4GB |
-| Mac | 同款 | ~2.4GB |
+| 模型 | 体积 |
+| --- | --- |
+| `Qwen3-4B-Instruct-2507-4bit` | ~2.1GB（App 总大小约 2.2GB） |
 
+- 模型文件以文件夹引用（folder reference）打包进 `Resources/Qwen3-4B-Instruct-2507-4bit/`，加载时直接读 Bundle，**不访问网络**
 - 依赖 [mlx-swift-examples](https://github.com/ml-explore/mlx-swift-examples)（SPM，revision 2.29.1），推理跑在设备 GPU 上
-- **首次使用自动下载**：优先 `hf-mirror.com` 镜像，失败回退官方 HF；用 background session 下载，锁屏/切后台不会中断
-- **持久化缓存**：iOS 存 `Application Support/models/`（系统不会像 Caches 那样清理），并标记不进 iCloud 备份；Mac 存 `Caches/models/`
-- **纯离线加载**：下次启动直接读本地权重，不发任何网络请求，2–3 秒就绪
 - **预热**：启动 1 秒后、每次回前台，后台静默加载模型，第一句翻译不用等读盘
-- **退后台卸载**：释放 ~1GB 权重内存并清 GPU 缓存，避免被系统杀；生成进行中则等生成结束后再卸
+- **退后台卸载**：释放权重内存并清 GPU 缓存，避免被系统杀；生成进行中则等生成结束后再卸
 - **生成串行化**：同一时间只跑一个生成，且绝不在 token 中途取消（iOS 上中途取消会触发 Metal 断言闪退）；被新输入取代的旧任务自然跑完即丢弃
-- 启用 Increased Memory Limit entitlement 以装载 2.4GB 权重
+- 启用 Increased Memory Limit entitlement 以装载 4B 权重
 - 实测速度：iPhone 约 36 tok/s，Mac 约 28 tok/s（每次翻译的输入/输出 token 数与耗时都记在日志里）
 - 生成参数：temperature 0.2、repetitionPenalty 1.05、maxTokens 320；Qwen3 用 `/no_think` 关闭思考模式，输出会剥掉 `<think>` 块和包裹引号
-- 可用 defaults 覆盖模型：`defaults write com.zh.hi.trans.mac localModelRepo "mlx-community/<模型名>"`
 
 ### 查词：本地模型 + 内置词库
 
@@ -50,6 +46,7 @@ iPhone / Mac 上的极简中译英工具（附带点词查词）：纯黑底、�
 - **本地模型生成**：同一个 Qwen3-4B 用一段简短的词典提示词，输出音标、词性、大白话释义（①②③）、口语例句和例句翻译，JSON 解析后渲染成词卡
 - **兜底**：模型失败或没给出可用结果时，落 [ECDICT](https://github.com/skywind3000/ECDICT) 精简词库（3.7 万常用词，SQLite 仅 3.2MB）
 - 全程不发网络请求；词库可用 `scripts/build_ecdict_mini.py` 从完整 CSV 重建
+- 词库和模型都在 App 包内，安装后无需任何联网步骤
 
 ## 好看是怎么做出来的
 
@@ -92,8 +89,8 @@ iPhone / Mac 上的极简中译英工具（附带点词查词）：纯黑底、�
 
 ## 网络状态与缓存
 
-- 翻译与查词都不联网，只受本地模型状态影响；模型下载有实时进度，失败可重试
-- 查词失败时落到内置词库，仍无结果则显示提示，不报网络错误
+- 翻译与查词都不联网，全部在本地完成
+- 查词失败时落到内置词库，仍无结果则显示提示
 - 本地翻译 16 条、查词 64 条 LRU 缓存，改一个字/重复点词都不用重新推理
 
 ## 工程结构
@@ -130,6 +127,14 @@ open TransMobile.xcodeproj       # 或命令行 xcodebuild
 ```
 
 两个 App target：`TransMobile`（iOS）、`TransMac`（macOS，产品名「随译」）。
+
+**模型不入 git**（2.1GB，已加入 `.gitignore`）。构建前把模型放到：
+
+```
+BundledModel/Qwen3-4B-Instruct-2507-4bit/
+```
+
+可用 `huggingface-cli download mlx-community/Qwen3-4B-Instruct-2507-4bit --local-dir BundledModel/Qwen3-4B-Instruct-2507-4bit` 获取。
 
 ## 测试
 

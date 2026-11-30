@@ -1,24 +1,11 @@
 import Foundation
-import Hub
 import MLX
 import MLXLMCommon
 import MLXLLM
 
-/// 本地模型的下载/加载状态，给界面显示「下载模型 45%」用。
-/// nil = 空闲（模型已就绪或还没开始）。
-@MainActor
-final class LocalModelStatus: ObservableObject {
-    static let shared = LocalModelStatus()
-    @Published var message: String?
-}
-
 /// 设备端本地翻译：MLX 跑小型开源模型（iPhone / Mac 同款：Qwen3-4B-Instruct-2507，4bit）。
-/// 句子翻译完全在设备端完成，不依赖任何在线 API。
-/// 模型第一次使用时按需下载（国内优先走 hf-mirror，失败回退官方 HF）。
-///
-/// 缓存策略：
-/// - iOS 存到 Application Support（系统不会像 Caches 那样随手清掉），并标记不进 iCloud 备份
-/// - 已下载过的模型直接从本地目录离线加载，不发任何网络请求——重启、断网都能用
+/// 模型直接打包在 App 里，加载自 Bundle，**运行期不需要任何网络**。
+/// 开发机上也兼容历史缓存目录（Bundle 里没有时回退）。
 actor LocalTranslationService {
     static let shared = LocalTranslationService()
 
@@ -43,45 +30,28 @@ actor LocalTranslationService {
     private var isGenerating = false
     private var pendingUnload = false
 
-    /// 平台默认模型：可用 defaults localModelRepo 覆盖
-    private var modelRepo: String {
-        if let saved = UserDefaults.standard.string(forKey: "localModelRepo"), !saved.isEmpty {
-            return saved
+    /// 打包进 App 的模型文件夹名（Resources/Qwen3-4B-Instruct-2507-4bit）
+    private static let bundledFolder = "Qwen3-4B-Instruct-2507-4bit"
+    private static let repoName = "mlx-community/Qwen3-4B-Instruct-2507-4bit"
+
+    // MARK: 模型目录
+
+    /// Bundle 里的模型目录（正常路径）
+    private static var bundledModelDir: URL? {
+        Bundle.main.url(forResource: bundledFolder, withExtension: nil)
+    }
+
+    /// 开发机兜底：历史缓存目录（Bundle 里没有模型时用）
+    private static var cachedModelDir: URL? {
+        var bases: [URL] = []
+        if let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            bases.append(caches)
         }
-        return "mlx-community/Qwen3-4B-Instruct-2507-4bit"
-    }
-
-    // MARK: 目录
-
-    /// 下载目标目录：iOS 用 Application Support（持久），Mac 沿用 Caches（历史模型都在）
-    private static var downloadBase: URL {
-        #if os(macOS)
-        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        #else
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        #endif
-    }
-
-    /// 备选目录：iOS 的旧 Caches、Mac 的 App Support 也搜一下，兼容历史缓存
-    private static var alternateBase: URL? {
-        #if os(macOS)
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        #else
-        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-        #endif
-    }
-
-    /// HubApi 的模型落点：`<downloadBase>/models/<org>/<repo>/`
-    private static func modelDir(in base: URL, repo: String) -> URL {
-        base.appendingPathComponent("models/\(repo)", isDirectory: true)
-    }
-
-    /// 完整下载过的模型目录：有 config.json 且至少一个 .safetensors 权重
-    private static func cachedModelDir(repo: String) -> URL? {
-        var bases = [downloadBase]
-        if let alternate = alternateBase { bases.append(alternate) }
+        if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            bases.append(support)
+        }
         for base in bases {
-            let dir = modelDir(in: base, repo: repo)
+            let dir = base.appendingPathComponent("models/\(repoName)", isDirectory: true)
             guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("config.json").path) else {
                 continue
             }
@@ -93,12 +63,15 @@ actor LocalTranslationService {
         return nil
     }
 
+    private static var modelDirectory: URL? {
+        bundledModelDir ?? cachedModelDir
+    }
+
     // MARK: 对外接口
 
-    /// 启动/回前台预热：模型已下载过才后台加载，让第一句翻译不用等权重读盘。
-    /// 没下载过不自动下载——避免打开 App 就偷跑 1GB 流量，等用户真正翻译时再下。
+    /// 启动/回前台预热：让第一句翻译不用等权重读盘
     func preheatIfCached() async {
-        guard Self.cachedModelDir(repo: modelRepo) != nil else { return }
+        guard Self.modelDirectory != nil else { return }
         _ = try? await getContainer()
     }
 
@@ -151,7 +124,7 @@ actor LocalTranslationService {
         2. 查中文词：word 填中文原词，phonetic 给对应英文词的音标和拼写，example 用英文
         3. 例句必须日常口语，拒绝书面语
         """
-        if modelRepo.lowercased().contains("qwen3") {
+        if Self.repoName.lowercased().contains("qwen3") {
             system += "\n/no_think"
         }
 
@@ -218,7 +191,7 @@ actor LocalTranslationService {
         Output ONLY the translation: no explanations, no quotes, no extra words.
         """
         // Qwen3 默认开思考模式；/no_think 是它的软开关
-        if modelRepo.lowercased().contains("qwen3") {
+        if Self.repoName.lowercased().contains("qwen3") {
             system += "\n/no_think"
         }
 
@@ -270,76 +243,24 @@ actor LocalTranslationService {
         case .loading(let task):
             return try await task.value
         case .idle:
-            let repo = modelRepo
+            guard let dir = Self.modelDirectory else {
+                throw LocalModelError.missing
+            }
             let task = Task<ModelContainer, Error> {
-                // 已缓存 → 纯离线加载，不碰网络：重启、断网都能秒开
-                if let dir = Self.cachedModelDir(repo: repo) {
-                    NSLog("LocalModel: 从本地缓存加载 \(dir.path)")
-                    return try await LLMModelFactory.shared.loadContainer(
-                        configuration: ModelConfiguration(directory: dir))
-                }
-                return try await Self.downloadAndLoad(repo: repo)
+                NSLog("LocalModel: 从 App 内置目录加载 \(dir.path)")
+                return try await LLMModelFactory.shared.loadContainer(
+                    configuration: ModelConfiguration(directory: dir))
             }
             state = .loading(task)
             do {
                 let container = try await task.value
                 state = .loaded(container)
-                await MainActor.run { LocalModelStatus.shared.message = nil }
-                NSLog("LocalModel: \(repo) 就绪")
+                NSLog("LocalModel: 就绪")
                 return container
             } catch {
                 state = .idle   // 允许下次重试
-                await MainActor.run { LocalModelStatus.shared.message = nil }
                 throw error
             }
-        }
-    }
-
-    // MARK: 下载（镜像优先，官方 HF 兜底）
-
-    private static func downloadAndLoad(repo: String) async throws -> ModelContainer {
-        /// 进度上报：UI 显示「下载模型 xx%」；传空字符串表示结束
-        func report(_ text: String) {
-            Task { @MainActor in
-                LocalModelStatus.shared.message = text.isEmpty ? nil : text
-            }
-        }
-
-        let base = downloadBase
-        #if !os(macOS)
-        // 1GB+ 的模型不进 iCloud 备份
-        let modelsDir = base.appendingPathComponent("models", isDirectory: true)
-        try? FileManager.default.createDirectory(at: modelsDir, withIntermediateDirectories: true)
-        try? (modelsDir as NSURL).setResourceValue(true, forKey: .isExcludedFromBackupKey)
-        #endif
-
-        // 国内直连 HF 不稳：先试 hf-mirror，同一个目录，失败再回官方源。
-        // 注意：hf-mirror 对部分仓库（如 mlx-community）直接 308 重定向回官方，
-        // swift-transformers 会因重定向链丢 X-Repo-Commit 头而报 invalidMetadataError，
-        // 所以下面的回退不是异常兜底，而是常规路径的一部分（失败只多花约 1 秒）。
-        // background session：退后台/锁屏下载不会被挂起（系统层续跑）
-        let mirror = HubApi(downloadBase: base, endpoint: "https://hf-mirror.com",
-                            useBackgroundSession: true)
-        do {
-            report("下载翻译模型（镜像）…")
-            let container = try await LLMModelFactory.shared.loadContainer(
-                hub: mirror, configuration: ModelConfiguration(id: repo)
-            ) { progress in
-                report("下载翻译模型 \(Int(progress.fractionCompleted * 100))%")
-            }
-            report("")
-            return container
-        } catch {
-            NSLog("LocalModel: 镜像加载失败，回退官方 HF —— \(error)")
-            report("下载翻译模型 0%（首次约 1GB，Wi-Fi 下请耐心等待）")
-            let hub = HubApi(downloadBase: base, useBackgroundSession: true)
-            let container = try await LLMModelFactory.shared.loadContainer(
-                hub: hub, configuration: ModelConfiguration(id: repo)
-            ) { progress in
-                report("下载翻译模型 \(Int(progress.fractionCompleted * 100))%")
-            }
-            report("")
-            return container
         }
     }
 
@@ -429,6 +350,11 @@ final class AsyncSemaphore {
             count += 1
         }
     }
+}
+
+enum LocalModelError: LocalizedError {
+    case missing
+    var errorDescription: String? { "App 内置模型缺失，请重新安装" }
 }
 
 enum LocalLookupError: LocalizedError {
