@@ -3,10 +3,10 @@ import Foundation
 import CoreServices
 #endif
 
-/// DeepSeek 查词失败时的离线兜底：
+/// 查词的唯一入口（完全离线）：
 /// 1. 内置 ECDICT 精简词库（iPhone / Mac 都可用）
 /// 2. Mac 再补一层系统自带词典（DCSCopyTextDefinition）
-/// 都没有才走错误卡。
+/// 都没有则由调用方显示「本地词库未收录」。
 enum OfflineDictionary {
     static func lookup(_ word: String) -> DictionaryResult? {
         if let hit = ECDICTStore.shared.lookup(word) {

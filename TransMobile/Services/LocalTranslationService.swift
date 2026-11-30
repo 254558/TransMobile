@@ -13,7 +13,7 @@ final class LocalModelStatus: ObservableObject {
 }
 
 /// 设备端本地翻译：MLX 跑小型开源模型（iPhone / Mac 同款：Qwen3-4B-Instruct-2507，4bit）。
-/// 句子翻译常规路径走这里，省 DeepSeek 调用；查词仍走 DeepSeek API。
+/// 句子翻译完全在设备端完成，不依赖任何在线 API。
 /// 模型第一次使用时按需下载（国内优先走 hf-mirror，失败回退官方 HF）。
 ///
 /// 缓存策略：

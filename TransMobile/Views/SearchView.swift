@@ -360,36 +360,19 @@ struct EditorView: View {
                 do {
                     switch kind {
                     case .word:
-                        // 查词优先内置词库：3.7 万常用词完全离线、零费用
-                        if let local = ECDICTStore.shared.lookup(input) {
+                        // 查词完全离线：内置词库（Mac 再补系统词典），不发任何网络请求
+                        if let local = OfflineDictionary.lookup(input) {
                             guard !Task.isCancelled else { return }
                             draft = nil
                             withAnimation { phase = .word(local) }
                             return
                         }
-                        // 词库未收录的生僻词才联网查
-                        do {
-                            let result = try await DeepSeekService.shared.lookup(input)
-                            guard !Task.isCancelled else { return }
-                            draft = nil
-                            withAnimation { phase = .word(result) }
-                        } catch is CancellationError {
-                            return
-                        } catch let e as URLError where e.code == .cancelled {
-                            return
-                        } catch {
-                            guard !Task.isCancelled else { return }
-                            #if os(macOS)
-                            // API 失败 → 系统离线词典兜底（没装词典才走错误卡）
-                            if let offline = OfflineDictionary.lookup(input) {
-                                withAnimation { phase = .word(offline) }
-                                return
-                            }
-                            #endif
-                            throw error
-                        }
+                        guard !Task.isCancelled else { return }
+                        draft = nil
+                        withAnimation { phase = .failed("本地词库未收录「\(input)」", .word) }
+                        return
                     case .sentence:
-                        // 句子翻译走设备端本地模型；查词才用 DeepSeek API
+                        // 句子翻译走设备端本地模型，完全离线
                         let result = try await LocalTranslationService.shared.translate(input)
                         guard !Task.isCancelled else { return }
                         lastTranslation = result
@@ -427,9 +410,6 @@ struct EditorView: View {
 
     /// 网络抖动类错误值得自动重试一次
     private static func isTransient(_ error: Error) -> Bool {
-        if let e = error as? DeepSeekError, case .badStatus(let code) = e {
-            return code == 429 || (500...599).contains(code)
-        }
         if let e = error as? URLError {
             switch e.code {
             case .timedOut, .networkConnectionLost, .cannotConnectToHost,
@@ -443,7 +423,6 @@ struct EditorView: View {
     }
 
     private static func friendlyError(_ error: Error) -> String {
-        if let e = error as? DeepSeekError { return e.errorDescription ?? "出错了" }
         if let e = error as? URLError {
             switch e.code {
             case .notConnectedToInternet: return "没有网络连接"
@@ -531,18 +510,14 @@ struct ResultCard: View {
 
     private func appendLookup(_ word: String) {
         guard !lookups.contains(where: { $0.word == word }) else { return }
-        let entry = LookupEntry(word: word, result: nil)
-        lookups.append(entry)
-        let id = entry.id
-        Task { @MainActor in
-            do {
-                let dictResult = try await DeepSeekService.shared.lookup(word)
-                guard let idx = lookups.firstIndex(where: { $0.id == id }) else { return }
-                lookups[idx].result = dictResult
-            } catch {
-                lookups.removeAll { $0.id == id }
-            }
-        }
+        // 完全离线：直接查内置词库，未收录给提示条目（不发网络请求）
+        let result = OfflineDictionary.lookup(word) ?? Self.notFound(word)
+        lookups.append(LookupEntry(word: word, result: result))
+    }
+
+    private static func notFound(_ word: String) -> DictionaryResult {
+        DictionaryResult(word: word, phonetic: "", pos: "",
+                         meaning: "本地词库未收录", example: "", exampleTranslation: "")
     }
 }
 
@@ -1218,18 +1193,11 @@ struct WordCard: View {
 
     private func appendLookup(_ word: String) {
         guard !nested.contains(where: { $0.word == word }) else { return }
-        let entry = LookupEntry(word: word, result: nil)
-        nested.append(entry)
-        let id = entry.id
-        Task { @MainActor in
-            do {
-                let dictResult = try await DeepSeekService.shared.lookup(word)
-                guard let idx = nested.firstIndex(where: { $0.id == id }) else { return }
-                nested[idx].result = dictResult
-            } catch {
-                nested.removeAll { $0.id == id }
-            }
-        }
+        // 完全离线：直接查内置词库，未收录给提示条目（不发网络请求）
+        let result = OfflineDictionary.lookup(word)
+            ?? DictionaryResult(word: word, phonetic: "", pos: "",
+                                meaning: "本地词库未收录", example: "", exampleTranslation: "")
+        nested.append(LookupEntry(word: word, result: result))
     }
 
     /// 朗读：中文词读对应英文词，英文词读词条本身

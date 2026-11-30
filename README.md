@@ -1,7 +1,7 @@
 # 随译（TransMobile）
 
 iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老电视 CRT 质感。
-**翻译完全在设备端运行，日常查词也走内置词库——不联网、不花 API 费。**
+**翻译与查词全部在设备端运行——不发任何网络请求、不需要 API Key、不花一分钱。**
 
 ![翻译](docs/screenshots/translation.png)
 
@@ -16,9 +16,9 @@ iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老�
 - **打字即搜**：打开就是打字画布（绿色星形光标），停止输入约 0.35 秒自动出结果
 - **打字即响应**：每敲一个字，结果区立刻显示等长的乱码占位（徽章洗牌进场），绝无“没反应”的空窗
 - **完全本地翻译**：MLX 跑 4B 量化模型，离线可用、零费用；模型首次使用时自动下载
-- **本地查词**：内置 3.7 万常用词离线词库；词库未收录的生僻词才联网查 DeepSeek（可选）
+- **完全本地查词**：内置 3.7 万常用词离线词库；未收录的词显示「本地词库未收录」，不联网
 - **发音**：点词卡里的单词或音标即可朗读
-- **点词无限查词**：译文/例句里点任意英文词，下方追加该词解释，还能继续嵌套
+- **点词无限查词**：译文/例句里点任意英文词，下方追加该词解释，还能继续嵌套（同样离线）
 - **下拉复制**：从顶部下拉，复制当前英文结果，译文跑一遍字符波纹
 - **长按退格**：按住约半秒清空全部输入
 - **自动清空**：退出 App 后输入内容自动清除，下次打开是干净页面
@@ -47,7 +47,7 @@ iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老�
 ### 查词：内置 ECDICT 词库
 
 - [ECDICT](https://github.com/skywind3000/ECDICT) 精简版：3.7 万常用词，SQLite 仅 3.2MB，含音标与中文释义
-- 查词顺序：**内置词库 → DeepSeek（仅未收录的生僻词）→ Mac 系统词典 → 错误卡**
+- 查词顺序：**内置词库 → Mac 系统词典 → 「本地词库未收录」提示**，全程不发网络请求
 - 词库可直接用 `scripts/build_ecdict_mini.py` 从完整 CSV 重建（改词频阈值即可扩充）
 
 ## 好看是怎么做出来的
@@ -93,9 +93,8 @@ iPhone / Mac 上的极简翻译 + 查词工具：纯黑底、点阵字体、老�
 ## 网络状态与缓存
 
 - 翻译不联网，只受本地模型状态影响；模型下载有实时进度，失败可重试
-- 查词：内置词库命中则完全离线；生僻词联网失败时显示错误卡，可点按重试
-- 查词有 64 条 LRU 缓存，本地翻译有 16 条 LRU 缓存，改一个字再改回来不用重新推理
-- 模型偶尔把 JSON 包在 ``` 或说明文字里：`Models/JSONPayload.swift` 会剥出最外层 `{...}`；解析失败再重试一次
+- 查词完全离线，未收录时显示提示而不是网络错误
+- 本地翻译有 16 条 LRU 缓存，改一个字再改回来不用重新推理
 
 ## 工程结构
 
@@ -108,15 +107,12 @@ TransMobile/
     Components.swift         扫描线、暗角、文字辉光、点阵加载动画
     TerminalInput.swift      星形光标输入框（Mac 用 NSTextView）
   Models/
-    JSONPayload.swift        从模型输出里剥 JSON
     TranslationResult.swift / DictionaryResult.swift
   Services/
     LocalTranslationService.swift  设备端翻译（MLX）
     ECDICTStore.swift              内置词库查询（SQLite）
-    OfflineDictionary.swift        查词离线兜底（ECDICT + 系统词典）
-    DeepSeekService.swift          生僻词联网查词（可选）
+    OfflineDictionary.swift        查词入口（ECDICT + 系统词典）
     LanguageDetect.swift           词/句分流、中英日判断
-    AppConfig.swift                内置 Key / Keychain 覆盖
     SpeechService.swift            发音
   Resources/                 ecdict-mini.sqlite 离线词库
 TransMobileTests/            JSON 解析等离线单测
@@ -143,14 +139,6 @@ xcodebuild test -project TransMobile.xcodeproj \
   -scheme TransMobileTests -destination 'platform=macOS'
 ```
 
-## 可选：生僻词联网查词
-
-日常使用不需要任何 API Key。只有内置词库未收录的生僻词，才会调用 DeepSeek 查词；不配置 Key 时这类词会显示未找到。
-
-`Services/AppConfig.swift` 中 `defaultAPIKey` 为内置默认 Key；也可在 Keychain 中存 `deepseek_api_key`（service `com.zh.hi.trans.ios`）覆盖。
-
-> ⚠️ 请勿将真实 API Key 提交到公开仓库。
-
 ## 脚本
 
 - `scripts/gen_pixels.py` — 像素图标生成
@@ -170,3 +158,4 @@ xcodebuild test -project TransMobile.xcodeproj \
 - [mlx-swift-examples](https://github.com/ml-explore/mlx-swift-examples)（MIT）
 - [ECDICT](https://github.com/skywind3000/ECDICT)（MIT）
 - 乱码解码与等待闪烁参考 soulwire Text Scramble / vercel-ship / ascii-glitch 的前端实现
+- 无任何在线服务依赖：翻译模型与查词词库都在本地

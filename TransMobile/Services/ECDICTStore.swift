@@ -5,7 +5,7 @@ import SQLite3
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 /// 内置 ECDICT 精简离线词库（~3.7 万常用词，~3.2MB，随 App 打包）。
-/// DeepSeek 查词失败时的离线兜底，iPhone / Mac 都可用。
+/// 所有查词的本地数据源，iPhone / Mac 都可用。
 final class ECDICTStore {
     static let shared = ECDICTStore()
 
