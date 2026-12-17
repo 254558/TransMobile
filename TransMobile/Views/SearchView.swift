@@ -56,11 +56,15 @@ struct EditorView: View {
 
     /// 连续打字时的最小搜索间隔（节流）：打字过程中也会定期刷新
     private let minInterval: TimeInterval = 0.6
+    /// 停顿多久才开搜：句末带标点视为这句写完了，很快开翻；否则多等一会儿，
+    /// 避免一句话刚打到一半（思考停顿）就触发翻译，继续输入时和模型生成抢 GPU 发卡。
+    private let sentenceEndDebounce: Duration = .milliseconds(250)
+    private let typingDebounce: Duration = .milliseconds(700)
 
     /// iOS 下拉触发阈值（pt）
     private static let pullThreshold: CGFloat = 110
     /// macOS 两指下拉触发阈值（比手机灵敏，拉一小段就够）
-    private static let macPullThreshold: CGFloat = 16
+    private static let macPullThreshold: CGFloat = 4
 
     /// 长按退格清空：1 秒内连续删除 ≥ 8 次视为长按（系统自动连删约 30 字/秒）
     private let deleteWindow: TimeInterval = 1.0
@@ -161,8 +165,9 @@ struct EditorView: View {
                 scrollOffset = m.offset
                 contentHeight = m.height
             }
-            #if os(iOS)
+            // 内容不足一屏时也允许下拉回弹，否则 macOS 上短译文根本拉不动
             .scrollBounceBehavior(.always, axes: .vertical)
+            #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                 keyboardVisible = true
             }
@@ -305,7 +310,14 @@ struct EditorView: View {
         }
     }
 
-    // MARK: - 自动搜索（节流：打字过程中每 0.6 秒搜一次）
+    // MARK: - 自动搜索（防抖 + 节流）
+
+    private func debounceDelay(for input: String) -> Duration {
+        if let last = input.last, "。！？!?.\n".contains(last) {
+            return sentenceEndDebounce
+        }
+        return typingDebounce
+    }
 
     private func scheduleSearch() {
         trailingTask?.cancel()
@@ -313,20 +325,25 @@ struct EditorView: View {
         guard !input.isEmpty else {
             draft = nil
             searchTask?.cancel()
+            Task { await LocalTranslationService.shared.abortCurrent() }
             withAnimation { phase = .idle }
             return
         }
+        // 输入变了：旧的搜索立刻作废，并请本地服务截停正在跑的旧生成，
+        // 免得继续打字时后台还在为半句话占 GPU
+        searchTask?.cancel()
+        Task { await LocalTranslationService.shared.abortCurrent() }
         // 输入即响应：立刻给一段乱码占位，真实结果好了在原地解码替换
         if !matchesDisplayedResult(input) {
             let g = Self.garbage(for: input)
             NSLog("LocalModel: 乱码占位 「" + g.prefix(24) + "…」")
             draft = g
         }
-        // 停顿 ≥350ms 才真正开搜：打字过程中乱码占位就是反馈，
+        // 停顿够久才真正开搜：打字过程中乱码占位就是反馈，
         // 避免半句话的「错误翻译」闪进结果区
         trailingTask?.cancel()
         trailingTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
+            try? await Task.sleep(for: debounceDelay(for: input))
             guard !Task.isCancelled else { return }
             let elapsed = Date().timeIntervalSince(lastFiredAt)
             if elapsed < minInterval {
@@ -1237,8 +1254,8 @@ struct MacPullDetector: ViewModifier {
                     fired = true
                     onPull()
                 }
-                // 回到顶部附近后允许下次触发
-                if offset > -8 {
+                // 回到顶部后允许下次触发（阈值很小，必须在完全回顶后才重新武装）
+                if offset > -1 {
                     fired = false
                 }
             }

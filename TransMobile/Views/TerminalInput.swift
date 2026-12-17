@@ -237,7 +237,7 @@ struct TerminalInput: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let textView = scroll.documentView as? BlockCursorTextView else { return }
         context.coordinator.binding = $text
-        if textView.string != text {
+        if !textView.hasMarkedText(), textView.string != text {
             let selected = textView.selectedRange()
             textView.string = text
             let safe = min(selected.location, (text as NSString).length)
@@ -270,8 +270,10 @@ struct TerminalInput: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? BlockCursorTextView else { return }
-            binding.wrappedValue = textView.string
             textView.resetBlink()
+            // 输入法组字/选词中不把半成品送去翻译
+            guard !textView.hasMarkedText() else { return }
+            binding.wrappedValue = textView.string
             recalculateHeight(textView, binding: heightBinding, minH: 34, maxH: 260)
         }
 
@@ -362,7 +364,8 @@ struct TerminalTextInput: UIViewRepresentable {
     }
 
     func updateUIView(_ tv: CursorTextView, context: Context) {
-        if tv.text != text {
+        // 输入法组字中（拼音带下划线）不要用旧 binding 覆盖正在拼的内容
+        if tv.markedTextRange == nil, tv.text != text {
             tv.text = text
             context.coordinator.resetBlink()
         }
@@ -419,8 +422,10 @@ struct TerminalTextInput: UIViewRepresentable {
         }
 
         func textViewDidChange(_ tv: UITextView) {
-            textBinding.wrappedValue = tv.text
             resetBlink()
+            // 拼音组字/选词完成前不把半成品送去翻译；提交后系统会再回调一次
+            guard tv.markedTextRange == nil else { return }
+            textBinding.wrappedValue = tv.text
         }
 
         func textViewDidChangeSelection(_ tv: UITextView) {
